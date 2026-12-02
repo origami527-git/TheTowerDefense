@@ -15,11 +15,12 @@
 <div class="resource-stat"><span>クリスタル</span><strong id="crystals"></strong><img src="crystal.png" width="32" height="32" alt=""></div>
 <div>基地耐久<strong id="life"></strong></div>
 <div>ウェーブ<strong id="wave"></strong></div>
+<div>最高ウェーブ<strong id="best-wave"></strong></div>
 </section>
 <div class="layout">
 <section class="field" aria-label="戦場">
 <div class="legend"><span>西門 · 敵の入口</span><span>東門 · 防衛基地</span></div>
-<div id="board"><div id="tiles"></div><div id="effects" aria-hidden="true"></div></div>
+<div id="board"><div id="tiles"></div><div id="tower-range" aria-hidden="true" hidden></div><div id="effects" aria-hidden="true"></div></div>
 <p id="status" role="status"></p>
 </section>
 <aside>
@@ -38,5 +39,17 @@
 </aside>
 </div>
 </main>
+<dialog id="defeat" aria-labelledby="defeat-title">
+  <h2 id="defeat-title">敗北</h2>
+  <p>基地が陥落しました。</p>
+  <dl class="defeat-stats">
+    <div><dt>到達ウェーブ</dt><dd id="defeat-wave"></dd></div>
+    <div><dt>最高クリア</dt><dd id="defeat-best"></dd></div>
+  </dl>
+  <form method="dialog" class="defeat-actions">
+    <button class="quiet" autofocus>閉じる</button>
+    <button id="retry" class="quiet" type="button">再挑戦</button>
+  </form>
+</dialog>
 </body>
 </html>
