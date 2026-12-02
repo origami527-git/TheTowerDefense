@@ -1,11 +1,12 @@
 const path = [[0,2],[1,2],[2,2],[3,2],[3,3],[3,4],[3,5],[4,5],[5,5],[6,5],[7,5],[7,4],[7,3],[7,2],[8,2],[9,2],[10,2],[11,2]];
 const types = [
-  { name:"連射塔", mark:"速", price:65, range:2.6, damage:14, delay:.43, color:"#a8e9b2", detail:"近距離・高連射" },
-  { name:"狙撃塔", mark:"狙", price:100, range:4.3, damage:58, delay:1.25, color:"#f9c982", detail:"長射程・高威力" },
-  { name:"氷結塔", mark:"氷", price:85, range:2.8, damage:9, delay:.72, color:"#90def4", detail:"敵を一時減速" }
+  { name:"連射塔", price:65, range:2.6, damage:14, delay:.43, color:"#a8e9b2", detail:"近距離・高連射" },
+  { name:"狙撃塔", price:100, range:4.3, damage:58, delay:1.25, color:"#f9c982", detail:"長射程・高威力" },
+  { name:"氷結塔", price:85, range:2.8, damage:9, delay:.72, color:"#90def4", detail:"敵を一時減速" }
 ];
 const startingGold = 180;
 const maxTowerLevel = 10;
+const towerSpriteColumns = [0, 0, 1, 1, 2, 2, 3, 3, 3, 4];
 const waveReward = 18;
 const saveKey = "suirei-defense-progress-v1";
 const progress = {crystals:0, power:0, armor:0, crystalRemainder:0};
@@ -41,6 +42,9 @@ const get = id => document.getElementById(id);
 const tiles = get("tiles");
 const effects = get("effects");
 const start = get("start");
+const autoWaveButton = get("auto-wave");
+let autoWave = false;
+let nextWaveTimer;
 let gold, life, wave, selected, phase, remaining, spawnIn, towers, enemies, shots;
 
 function note(message) { get("status").textContent = message; }
@@ -73,14 +77,17 @@ const cells = Array.from({length:96}, (_, index) => {
   const cell = {button, road, label, tower:null};
   function showTower() {
     const tower = cell.tower;
-    const mark = document.createElement("span");
-    mark.className = "tower-mark";
-    mark.textContent = tower.type.mark;
+    const sprite = document.createElement("span");
+    sprite.className = "tower-sprite";
+    sprite.setAttribute("aria-hidden", "true");
+    // CSS background positions step across 5 columns and 3 rows.
+    sprite.style.backgroundPosition = (towerSpriteColumns[tower.level - 1] * 25) + "% " +
+      (types.indexOf(tower.type) * 50) + "%";
     const level = document.createElement("span");
     level.className = "tower-level";
     level.textContent = tower.level;
     button.dataset.level = tower.level;
-    button.replaceChildren(mark, level);
+    button.replaceChildren(sprite, level);
     button.title = tower.type.name + " Lv." + tower.level;
     button.setAttribute("aria-label", label + " " + button.title);
   }
@@ -223,6 +230,8 @@ function refresh() {
 }
 
 function reset() {
+  clearTimeout(nextWaveTimer);
+  nextWaveTimer = undefined;
   selectMergeSource(null);
   draggedCell = null;
   gold = startingGold;
@@ -240,13 +249,27 @@ function reset() {
   note("タワーを配置して、第1ウェーブを始めましょう。");
 }
 
-start.onclick = () => {
+function startWave() {
+  if (phase !== "ready") return;
+  clearTimeout(nextWaveTimer);
+  nextWaveTimer = undefined;
   wave++;
   remaining = Math.min(28, 5 + wave);
   spawnIn = 0;
   phase = "running";
   refresh();
   note("第" + wave + "ウェーブの敵が接近中。");
+}
+start.onclick = startWave;
+autoWaveButton.onclick = () => {
+  autoWave = !autoWave;
+  autoWaveButton.setAttribute("aria-pressed", autoWave);
+  autoWaveButton.firstElementChild.textContent = autoWave ? "オン" : "オフ";
+  if (!autoWave && nextWaveTimer !== undefined) {
+    clearTimeout(nextWaveTimer);
+    nextWaveTimer = undefined;
+    note("自動開始をキャンセルしました。");
+  }
 };
 get("reset").onclick = reset;
 
@@ -355,7 +378,13 @@ function update(dt) {
   } else if (!remaining && !enemies.length) {
     phase = "ready";
     gold += waveReward;
-    note("ウェーブ突破。防衛報酬 " + waveReward + " G を獲得しました。");
+    const rewardMessage = "ウェーブ突破。防衛報酬 " + waveReward + " G を獲得しました。";
+    if (autoWave) {
+      note(rewardMessage + " 2秒後に次のウェーブを開始します。");
+      nextWaveTimer = setTimeout(startWave, 2000);
+    } else {
+      note(rewardMessage);
+    }
     changed = true;
   }
   if (changed) refresh();
