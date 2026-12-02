@@ -1,0 +1,36 @@
+﻿<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>翠嶺防衛線</title>
+<link rel="stylesheet" href="style.css">
+<script src="game.js" defer></script>
+</head>
+<body>
+<main>
+<header><div><p class="eyebrow">TOWER DEFENSE</p><h1>翠嶺防衛線</h1></div><button id="reset" class="quiet">リセット</button></header>
+<section class="stats" aria-label="戦況"><div>ゴールド<strong id="gold"></strong></div><div>クリスタル<strong id="crystals"></strong></div><div>基地耐久<strong id="life"></strong></div><div>ウェーブ<strong id="wave"></strong></div></section>
+<div class="layout">
+<section class="field" aria-label="戦場">
+<div class="legend"><span>西門 · 敵の入口</span><span>東門 · 防衛基地</span></div>
+<div id="board"><div id="tiles"></div><div id="effects" aria-hidden="true"></div></div>
+<p id="status" role="status"></p>
+</section>
+<aside>
+<h2>タワー建設</h2>
+<div id="shop"></div>
+<p class="hint">ゴールドでタワーを配置。同じ種類・同じLvのタワーを重ねるか、順に選ぶと合成できます。最大Lv.10。</p>
+<button id="start">ウェーブ開始</button>
+<section class="progression">
+<h2>永続強化</h2>
+<p class="hint">敵5体の撃破につきクリスタル4個を獲得。残高と強化は敗北後も維持されます。強化は次の挑戦から有効です。</p>
+<button class="pick" id="power"></button>
+<button class="pick" id="armor"></button>
+<p class="hint" id="save-warning" hidden>ブラウザに保存できません。進行はページを閉じるまで保持されます。</p>
+</section>
+</aside>
+</div>
+</main>
+</body>
+</html>
