@@ -1,9 +1,9 @@
 const path = [[0,2],[1,2],[2,2],[3,2],[3,3],[3,4],[3,5],[4,5],[5,5],[6,5],[7,5],[7,4],[7,3],[7,2],[8,2],[9,2],[10,2],[11,2]];
 const types = [
-  { name:"連射塔", price:65, range:2.6, damage:14, delay:.43, color:"#a8e9b2", detail:"近距離・高連射" },
-  { name:"狙撃塔", price:100, range:4.3, damage:58, delay:1.25, color:"#f9c982", detail:"長射程・高威力" },
-  { name:"氷結塔", price:85, range:2.8, damage:9, delay:.72, color:"#90def4", detail:"敵を一時減速" },
-  { name:"雷撃塔", price:110, range:1.8, damage:20, delay:.9, color:"#d5acff", detail:"最大3体に連鎖", chainRange:1.6 }
+  { name:"連射塔", price:65, range:2.6, damage:13, delay:.43, color:"#a8e9b2", detail:"近距離・高連射" },
+  { name:"狙撃塔", price:100, range:4.3, damage:52, delay:1.25, color:"#f9c982", detail:"長射程・高威力" },
+  { name:"氷結塔", price:85, range:2.8, damage:8, delay:.72, color:"#90def4", detail:"敵を一時減速" },
+  { name:"雷撃塔", price:110, range:2, damage:18, delay:.9, color:"#d5acff", detail:"最大3体に連鎖", chainRange:1.6 }
 ];
 const startingGold = 180;
 const maxTowerLevel = 10;
@@ -50,6 +50,13 @@ const towerRange = get("tower-range");
 const start = get("start");
 const defeat = get("defeat");
 const autoWaveButton = get("auto-wave");
+const fastForwardButton = get("fast-forward");
+let gameSpeed = 1;
+fastForwardButton.onclick = () => {
+  gameSpeed = gameSpeed === 1 ? 2 : 1;
+  fastForwardButton.setAttribute("aria-pressed", gameSpeed === 2);
+  fastForwardButton.firstElementChild.textContent = gameSpeed + "×";
+};
 let autoWave = false;
 let nextWaveTimer;
 let gold, life, wave, selected, phase, remaining, spawnIn, towers, enemies, shots;
@@ -58,6 +65,22 @@ let defenseIncomeTime;
 
 function note(message) { get("status").textContent = message; }
 
+const damageRanking = get("damage-ranking");
+const damageByType = new Map(types.map(type => {
+  const row = document.createElement("li");
+  const name = document.createElement("span");
+  name.textContent = type.name;
+  const value = document.createElement("strong");
+  const gauge = document.createElement("div");
+  gauge.className = "damage-gauge";
+  gauge.setAttribute("aria-hidden", "true");
+  const fill = document.createElement("span");
+  fill.style.backgroundColor = type.color;
+  gauge.append(fill);
+  row.append(name, value, gauge);
+  return [type, {total: 0, row, value, fill}];
+}));
+let damageRankingDirty = true;
 const choices = types.map((type, index) => {
   const button = document.createElement("button");
   button.className = "pick";
@@ -74,6 +97,38 @@ const choices = types.map((type, index) => {
   get("shop").append(button);
   return button;
 });
+
+function resetDamageTotals() {
+  for (const stats of damageByType.values()) {
+    stats.total = 0;
+  }
+  damageRankingDirty = true;
+}
+
+function renderDamageRanking() {
+  const placedTypes = new Set(towers.map(tower => tower.type));
+  const ranked = [...damageByType]
+    .filter(([type]) => placedTypes.has(type))
+    .map(([, stats]) => stats)
+    .sort((a, b) => b.total - a.total);
+  const highest = ranked[0]?.total ?? 0;
+  for (const [index, stats] of ranked.entries()) {
+    stats.value.textContent = Math.round(stats.total).toLocaleString("ja-JP");
+    stats.fill.style.width = (highest ? stats.total / highest * 100 : 0) + "%";
+    const current = damageRanking.children[index];
+    if (current !== stats.row) damageRanking.insertBefore(stats.row, current ?? null);
+  }
+  while (damageRanking.children.length > ranked.length) damageRanking.lastElementChild.remove();
+  damageRanking.parentElement.hidden = ranked.length === 0;
+  damageRankingDirty = false;
+}
+
+function dealDamage(enemy, type, damage) {
+  const stats = damageByType.get(type);
+  stats.total += Math.min(enemy.hp, damage);
+  enemy.hp -= damage;
+  damageRankingDirty = true;
+}
 
 const cells = Array.from({length:96}, (_, index) => {
   const x = index % 12;
@@ -150,6 +205,7 @@ const cells = Array.from({length:96}, (_, index) => {
     gold -= type.price;
     cell.tower = {x,y,type,cooldown:0,level:1};
     towers.push(cell.tower);
+    damageRankingDirty = true;
     button.classList.add("built");
     button.draggable = true;
     button.style.setProperty("--tower", type.color);
@@ -253,6 +309,7 @@ function refresh() {
 }
 
 function reset() {
+  resetDamageTotals();
   if (defeat.open) defeat.close();
   clearTimeout(nextWaveTimer);
   nextWaveTimer = undefined;
@@ -360,7 +417,7 @@ function chainLightning(first, type, damage) {
     }
     if (!nearest) break;
     chainDamage *= .5;
-    nearest.hp -= chainDamage;
+    dealDamage(nearest, type, chainDamage);
     beam(previous, nearest, type);
     hit.add(nearest);
     previous = nearest;
@@ -426,7 +483,7 @@ function update(dt) {
     if (!target) continue;
     tower.cooldown = type.delay;
     const damage = type.damage * attackMultiplier * mergeDamageMultiplier ** (tower.level - 1);
-    target.hp -= damage;
+    dealDamage(target, type, damage);
     if (type === types[2]) target.slow = 1.05;
     beam(tower, target, type);
     if (type.chainRange) chainLightning(target, type, damage);
@@ -491,8 +548,12 @@ function update(dt) {
 reset();
 let previous;
 function frame(now) {
-  if (previous !== undefined) update(Math.min(.05, (now - previous) / 1000));
+  if (previous !== undefined) {
+    const dt = Math.min(.05, (now - previous) / 1000);
+    for (let step = 0; step < gameSpeed; step++) update(dt);
+  }
   previous = now;
+  if (damageRankingDirty) renderDamageRanking();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

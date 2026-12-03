@@ -24,11 +24,23 @@
 <p id="status" role="status"></p>
 </section>
 <aside>
+<div class="build-panel">
+<section class="construction">
 <h2>タワー建設</h2>
 <div id="shop"></div>
 <p class="hint">ゴールドでタワーを配置。同じ種類・同じLvのタワーを重ねるか、順に選ぶと合成できます。最大Lv.10。</p>
+</section>
+<div class="wave-controls">
 <button id="start">ウェーブ開始</button>
+<button id="fast-forward" class="quiet" type="button" aria-pressed="false">早送り <span aria-hidden="true">1×</span></button>
 <button id="auto-wave" type="button" aria-pressed="false">次のウェーブに自動挑戦 <span aria-hidden="true">オフ</span></button>
+</div>
+</div>
+<div class="progress-panel">
+<section class="damage-ranking" aria-labelledby="damage-title" hidden>
+<h3 id="damage-title">累計で削ったHPランキング</h3>
+<ol id="damage-ranking"></ol>
+</section>
 <section class="progression">
 <h2>永続強化</h2>
 <p class="hint">敵5体の撃破につきクリスタル1個を獲得。残高と強化は敗北後も維持されます。強化は次の挑戦から有効です。</p>
@@ -37,6 +49,7 @@
 <p class="hint" id="save-warning" hidden>ブラウザに保存できません。進行はページを閉じるまで保持されます。</p>
 <button id="reset-all" class="quiet" type="button">全データ初期化</button>
 </section>
+</div>
 </aside>
 </div>
 </main>
