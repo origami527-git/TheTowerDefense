@@ -89,6 +89,25 @@ function permanentCost(level) { return 12 + 6 * level; }
 let mergeSource = null;
 let draggedCell = null;
 const get = id => document.getElementById(id);
+const boardZoom = get("board-zoom");
+const boardViewport = get("board-viewport");
+
+function setBoardZoom(enabled) {
+  document.body.classList.toggle("board-zoomed", enabled);
+  boardZoom.setAttribute("aria-pressed", enabled);
+  boardZoom.setAttribute("aria-label", enabled ? "盤面の拡大を終了" : "盤面を拡大");
+  boardZoom.firstElementChild.textContent = enabled ? "×" : "⛶";
+  boardViewport.tabIndex = enabled ? 0 : -1;
+  if (!enabled) boardViewport.scrollLeft = 0;
+}
+
+boardZoom.onclick = () => setBoardZoom(!document.body.classList.contains("board-zoomed"));
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || get("defeat").open || !document.body.classList.contains("board-zoomed")) return;
+  setBoardZoom(false);
+  boardZoom.focus();
+});
+
 const tiles = get("tiles");
 const effects = get("effects");
 const towerRange = get("tower-range");
@@ -131,7 +150,11 @@ const choices = types.map((type, index) => {
   button.className = "pick";
   button.textContent = type.name;
   const detail = document.createElement("span");
-  detail.textContent = type.price + " G · " + type.detail;
+  detail.textContent = type.price + " G";
+  const description = document.createElement("span");
+  description.className = "shop-description";
+  description.textContent = " · " + type.detail;
+  detail.append(description);
   button.append(detail);
   button.onclick = () => {
     selected = index;

@@ -17,6 +17,8 @@ strong { display:block; font-size:1.45rem; color:#eff8ec; }
 .field,aside { padding:14px; }
 .legend,.hint,#status { color:#b5cabd; font-size:.875rem; }
 .legend { margin-bottom:10px; }
+#board-zoom { display:grid; place-items:center; padding:0; width:38px; height:38px; font-size:1.35rem; line-height:1; }
+#shop .shop-description { display:inline; margin:0; }
 #board { position:relative; aspect-ratio:12/8; overflow:hidden; border-radius:9px; background:#263f33; }
 #tiles,#effects { position:absolute; inset:0; }
 #terrain { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; pointer-events:none; }
@@ -226,4 +228,36 @@ h2 { font-size:1rem; margin:0 0 12px; }
   aside .hint { margin:6px 0 0; }
   aside .pick { margin-bottom:4px; }
   aside button { padding:5px 8px; }
+}
+
+body.board-zoomed { overflow:hidden; }
+.board-zoomed header,.board-zoomed .stats,.board-zoomed .legend > span,
+.board-zoomed #status,.board-zoomed .construction > h2,.board-zoomed .construction > .hint,
+.board-zoomed .wave-controls,.board-zoomed .progress-panel,.board-zoomed #shop .shop-description { display:none; }
+.board-zoomed .layout {
+  position:fixed;
+  inset:0;
+  z-index:2;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) auto;
+  gap:6px;
+  padding:8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background:#111a18;
+}
+.board-zoomed .field {
+  min-width:0;
+  min-height:0;
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  padding:6px;
+}
+.board-zoomed .legend { justify-content:flex-end; margin-bottom:4px; }
+.board-zoomed #board-viewport { overflow:auto; align-content:center; }
+.board-zoomed #board { width:min(100%, max(280px, calc((100dvh - 145px) * 1.5))); margin-inline:auto; }
+.board-zoomed aside { display:block; width:min(100%, 680px); margin-inline:auto; padding:6px; }
+.board-zoomed #shop { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
+.board-zoomed #shop .pick { min-height:44px; margin:0; padding:4px 1px; text-align:center; font-size:.8rem; }
+.board-zoomed #shop .pick span { margin-top:1px; font-size:.75rem; }
+@media (max-width:600px) and (orientation:portrait) {
+  .board-zoomed #board { width:max(100%, min(560px, calc((100dvh - 145px) * 1.5))); }
 }
