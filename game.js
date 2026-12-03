@@ -1,14 +1,59 @@
 const path = [[0,2],[1,2],[2,2],[3,2],[3,3],[3,4],[3,5],[4,5],[5,5],[6,5],[7,5],[7,4],[7,3],[7,2],[8,2],[9,2],[10,2],[11,2]];
+
+function drawTerrain() {
+  const terrain = document.getElementById("terrain");
+  const context = terrain.getContext("2d");
+  const size = 16;
+  const road = new Set(path.map(([x, y]) => x + "," + y));
+  const fill = (color, x, y, width, height) => {
+    context.fillStyle = color;
+    context.fillRect(x, y, width, height);
+  };
+
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 12; x++) {
+      const left = x * size;
+      const top = y * size;
+      fill((x + y) % 2 ? "#2e5140" : "#2a4b3b", left, top, size, size);
+      for (let tuft = 0; tuft < 4; tuft++) {
+        const px = left + 1 + (x * 7 + y * 3 + tuft * 11) % 13;
+        const py = top + 2 + (x * 5 + y * 11 + tuft * 7) % 12;
+        fill("#3c6349", px, py, 2, 1);
+        fill("#487453", px + 1, py - 1, 1, 1);
+      }
+    }
+  }
+
+  for (const [color, inset] of [["#594638", 2], ["#b18a5d", 3]]) {
+    for (const [x, y] of path) {
+      const left = x * size;
+      const top = y * size;
+      const startX = x === 0 || road.has((x - 1) + "," + y) ? 0 : inset;
+      const endX = x === 11 || road.has((x + 1) + "," + y) ? size : size - inset;
+      const startY = road.has(x + "," + (y - 1)) ? 0 : inset;
+      const endY = road.has(x + "," + (y + 1)) ? size : size - inset;
+      const lane = size - 2 * inset;
+      fill(color, left + startX, top + inset, endX - startX, lane);
+      fill(color, left + inset, top + startY, lane, endY - startY);
+    }
+  }
+  for (const [x, y] of path) {
+    fill("#d0a776", x * size + 4 + (x * 3 + y) % 6, y * size + 5, 2, 1);
+    fill("#99734f", x * size + 6 + (x + y) % 4, y * size + 10, 1, 1);
+  }
+}
+drawTerrain();
 const types = [
   { name:"連射塔", price:65, range:2.6, damage:13, delay:.43, color:"#a8e9b2", detail:"近距離・高連射" },
-  { name:"狙撃塔", price:100, range:4.3, damage:52, delay:1.25, color:"#f9c982", detail:"長射程・高威力" },
-  { name:"氷結塔", price:85, range:2.8, damage:8, delay:.72, color:"#90def4", detail:"敵を一時減速" },
-  { name:"雷撃塔", price:110, range:2, damage:18, delay:.9, color:"#d5acff", detail:"最大3体に連鎖", chainRange:1.6 }
+  { name:"狙撃塔", price:100, range:4.3, damage:53, delay:1.5, color:"#f9c982", detail:"長射程・高威力" },
+  { name:"氷結塔", price:85, range:2.8, damage:8, delay:.72, color:"#90def4", detail:"合成で減速が強化", damageGrowth:1.45, slow:{percent:20, percentPerLevel:4, duration:.5, durationPerLevel:.08} },
+  { name:"雷撃塔", price:110, range:2, damage:18, delay:.9, color:"#d5acff", detail:"最大3体に連鎖", chainRange:1.6 },
+  { name:"毒塔", price:95, range:3.2, damage:3, delay:1, color:"#bde86d", detail:"3秒間、毒でHPを削る", poison:{damagePerSecond:8, duration:3} }
 ];
 const startingGold = 180;
 const maxTowerLevel = 10;
 const mergeDamageMultiplier = 1.75;
-const towerSpriteTypes = ["rapid", "sniper", "frost", "lightning"];
+const towerSpriteTypes = ["rapid", "sniper", "frost", "lightning", "poison"];
 const towerSpriteLevels = [1, 1, 3, 3, 5, 5, 7, 7, 7, 10];
 const waveReward = 14;
 const saveKey = "suirei-defense-progress-v1";
@@ -135,19 +180,21 @@ const cells = Array.from({length:96}, (_, index) => {
   const y = Math.floor(index / 12);
   const road = path.some(([px,py]) => px === x && py === y);
   const button = document.createElement("button");
-  button.className = "tile" + ((x + y) % 2 ? " shade" : "") + (road ? " road" : "");
+  button.className = road ? "tile road" : "tile";
   button.setAttribute("aria-label", (y + 1) + "行 " + (x + 1) + "列" + (road ? " 道" : ""));
   const label = button.getAttribute("aria-label");
   const cell = {button, road, label, tower:null};
-  function showTower() {
+  function showTower(merged = false) {
     const tower = cell.tower;
     const sprite = document.createElement("img");
     sprite.className = "tower-sprite";
+    if (merged) sprite.classList.add("merge-flash");
     sprite.alt = "";
     sprite.draggable = false;
-    sprite.width = 128;
-    sprite.height = 128;
+    sprite.width = 36;
+    sprite.height = 36;
     const spriteType = towerSpriteTypes[types.indexOf(tower.type)];
+    sprite.dataset.type = spriteType;
     const spriteLevel = towerSpriteLevels[tower.level - 1];
     sprite.src = "towers/" + spriteType + "-lv" + spriteLevel + ".png";
     const level = document.createElement("span");
@@ -264,7 +311,7 @@ function mergeTowers(source, target) {
   towers = towers.filter(tower => tower !== source.tower);
   clearTower(source);
   target.tower.level++;
-  target.showTower();
+  target.showTower(true);
   selectMergeSource(null);
   note(target.tower.type.name + "を Lv." + target.tower.level + " に強化しました。");
 }
@@ -378,8 +425,17 @@ function spawn() {
   const baseHp = 45 + 11.6 * (wave - 1) + Math.max(0, wave - 10) ** 1.65;
   const hp = baseHp * (boss ? 4 : heavy ? 2.2 : fast ? .72 : 1);
   const el = document.createElement("div");
-  el.className = boss ? "actor boss" : "actor";
-  el.style.setProperty("--enemy", boss ? "#8d2845" : heavy ? "#c693ec" : fast ? "#ffc970" : "#f48271");
+  el.className = boss ? "actor boss" : heavy ? "actor heavy" : fast ? "actor fast" : "actor";
+  const sprite = document.createElement("img");
+  const variant = boss ? "boss" : heavy ? "heavy" : fast ? "fast" : "normal";
+  sprite.className = "enemy-sprite";
+  sprite.src = "enemies/" + variant + "-idle.png";
+  sprite.alt = "";
+  const body = document.createElement("div");
+  body.className = "enemy-body";
+  body.style.setProperty("--walk-sheet", 'url("enemies/' + variant + '-walk.png")');
+  body.append(sprite);
+  el.append(body);
   el.append(document.createElement("i"));
   effects.append(el);
   enemies.push({el, boss, hp, maxHp:hp, speed:boss ? .72 : heavy ? .85 : fast ? 2.45 : 1.48, slow:0, progress:0, x:0, y:2, reward:heavy ? 7 : 4});
@@ -398,6 +454,21 @@ function beam(source, enemy, type) {
   el.style.setProperty("--beam", type.color);
   effects.append(el);
   shots.push({el, time:type.chainRange ? .2 : .11});
+}
+
+function burstBoss(enemy) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const burst = document.createElement("div");
+  burst.className = "boss-burst";
+  burst.style.left = enemy.el.style.left;
+  burst.style.top = enemy.el.style.top;
+  for (let index = 0; index < 10; index++) {
+    const fragment = document.createElement("span");
+    fragment.style.setProperty("--angle", index * 36 + "deg");
+    burst.append(fragment);
+  }
+  burst.addEventListener("animationend", () => burst.remove(), {once: true});
+  effects.append(burst);
 }
 
 function chainLightning(first, type, damage) {
@@ -447,11 +518,22 @@ function update(dt) {
     spawnIn = .72;
   }
   for (const enemy of enemies) {
+    if (enemy.poison) {
+      const poison = enemy.poison;
+      const elapsed = Math.min(dt, poison.remaining);
+      dealDamage(enemy, poison.type, poison.damagePerSecond * elapsed);
+      poison.remaining -= elapsed;
+      if (poison.remaining <= 0) {
+        enemy.poison = undefined;
+        enemy.el.classList.remove("poisoned");
+      }
+      if (enemy.hp <= 0) continue;
+    }
     if (enemy.baseAttackTime !== undefined) {
       enemy.baseAttackTime += dt;
       continue;
     }
-    const speed = enemy.speed * (enemy.slow > 0 ? .52 : 1);
+    const speed = enemy.speed * (enemy.slow > 0 ? 1 - enemy.slowPercent / 100 : 1);
     const lastStep = path.length - 1;
     const timeToBase = (lastStep - enemy.progress) / speed;
     enemy.slow -= dt;
@@ -468,23 +550,52 @@ function update(dt) {
       enemy.x = x + (nx-x) * fraction;
       enemy.y = y + (ny-y) * fraction;
     }
+    const headingStep = Math.min(lastStep - 1, Math.floor(enemy.progress));
+    const [x, y] = path[headingStep];
+    const [nextX, nextY] = path[headingStep + 1];
+    enemy.el.style.setProperty("--facing", nextX < x ? -1 : 1);
+    enemy.el.style.setProperty("--lean", (nextY - y) * 7 + "deg");
+    const walkFrame = Math.floor(enemy.progress * (enemy.speed > 2 ? 10 : 8)) % 4;
+    enemy.el.dataset.walk = enemy.baseAttackTime === undefined ? walkFrame : "";
     enemy.el.style.left = ((enemy.x + .5) / 12 * 100) + "%";
     enemy.el.style.top = ((enemy.y + .5) / 8 * 100) + "%";
+    enemy.el.classList.toggle("chilled", enemy.slow > 0 && enemy.baseAttackTime === undefined);
   }
   for (const tower of towers) {
     tower.cooldown = Math.max(0, tower.cooldown - dt);
     if (tower.cooldown > 0) continue;
     const {type} = tower;
     let target;
+    let freshTarget;
     for (const enemy of enemies) {
       if (enemy.hp <= 0 || Math.hypot(enemy.x-tower.x, enemy.y-tower.y) > type.range) continue;
       if (!target || enemy.progress > target.progress) target = enemy;
+      if (type.poison && !enemy.poison && (!freshTarget || enemy.progress > freshTarget.progress)) {
+        freshTarget = enemy;
+      }
     }
+    target = freshTarget ?? target;
     if (!target) continue;
     tower.cooldown = type.delay;
-    const damage = type.damage * attackMultiplier * mergeDamageMultiplier ** (tower.level - 1);
+    const levelsGained = tower.level - 1;
+    const damageGrowth = type.damageGrowth ?? mergeDamageMultiplier;
+    const damage = type.damage * attackMultiplier * damageGrowth ** levelsGained;
     dealDamage(target, type, damage);
-    if (type === types[2]) target.slow = 1.05;
+    if (type.slow && target.baseAttackTime === undefined) {
+      const slowPercent = type.slow.percent + type.slow.percentPerLevel * levelsGained;
+      if (target.slow <= 0 || slowPercent >= target.slowPercent) {
+        target.slowPercent = slowPercent;
+        target.slow = type.slow.duration + type.slow.durationPerLevel * levelsGained;
+        target.el.classList.add("chilled");
+      }
+    }
+    if (type.poison && target.hp > 0) {
+      const damagePerSecond = type.poison.damagePerSecond * attackMultiplier * damageGrowth ** levelsGained;
+      if (!target.poison || damagePerSecond >= target.poison.damagePerSecond) {
+        target.poison = {type, damagePerSecond, remaining:type.poison.duration};
+        target.el.classList.add("poisoned");
+      }
+    }
     beam(tower, target, type);
     if (type.chainRange) chainLightning(target, type, damage);
   }
@@ -502,6 +613,7 @@ function update(dt) {
     }
     gold += enemy.reward;
     kills++;
+    if (enemy.boss) burstBoss(enemy);
     enemy.el.remove();
     changed = true;
     return false;
