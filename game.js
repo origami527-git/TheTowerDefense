@@ -1,17 +1,25 @@
-const path = [[0,2],[1,2],[2,2],[3,2],[3,3],[3,4],[3,5],[4,5],[5,5],[6,5],[7,5],[7,4],[7,3],[7,2],[8,2],[9,2],[10,2],[11,2]];
+const landscapePath = [[0,2],[1,2],[2,2],[3,2],[3,3],[3,4],[3,5],[4,5],[5,5],[6,5],[7,5],[7,4],[7,3],[7,2],[8,2],[9,2],[10,2],[11,2]];
+const courses = {
+  landscape: {columns:12, rows:8, path:landscapePath, entrance:"西門", base:"東門"},
+  portrait: {columns:8, rows:12, path:landscapePath.map(([x, y]) => [y, x]), entrance:"北門", base:"南門"}
+};
+let {columns, rows, path} = courses.landscape;
+let cells = [];
 
 function drawTerrain() {
   const terrain = document.getElementById("terrain");
-  const context = terrain.getContext("2d");
   const size = 16;
+  terrain.width = columns * size;
+  terrain.height = rows * size;
+  const context = terrain.getContext("2d");
   const road = new Set(path.map(([x, y]) => x + "," + y));
   const fill = (color, x, y, width, height) => {
     context.fillStyle = color;
     context.fillRect(x, y, width, height);
   };
 
-  for (let y = 0; y < 8; y++) {
-    for (let x = 0; x < 12; x++) {
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < columns; x++) {
       const left = x * size;
       const top = y * size;
       fill((x + y) % 2 ? "#2e5140" : "#2a4b3b", left, top, size, size);
@@ -29,9 +37,9 @@ function drawTerrain() {
       const left = x * size;
       const top = y * size;
       const startX = x === 0 || road.has((x - 1) + "," + y) ? 0 : inset;
-      const endX = x === 11 || road.has((x + 1) + "," + y) ? size : size - inset;
-      const startY = road.has(x + "," + (y - 1)) ? 0 : inset;
-      const endY = road.has(x + "," + (y + 1)) ? size : size - inset;
+      const endX = x === columns - 1 || road.has((x + 1) + "," + y) ? size : size - inset;
+      const startY = y === 0 || road.has(x + "," + (y - 1)) ? 0 : inset;
+      const endY = y === rows - 1 || road.has(x + "," + (y + 1)) ? size : size - inset;
       const lane = size - 2 * inset;
       fill(color, left + startX, top + inset, endX - startX, lane);
       fill(color, left + inset, top + startY, lane, endY - startY);
@@ -42,7 +50,6 @@ function drawTerrain() {
     fill("#99734f", x * size + 6 + (x + y) % 4, y * size + 10, 1, 1);
   }
 }
-drawTerrain();
 const types = [
   { name:"連射塔", price:65, range:2.6, damage:13, delay:.43, color:"#a8e9b2", detail:"近距離・高連射" },
   { name:"狙撃塔", price:100, range:4.3, damage:53, delay:1.5, color:"#f9c982", detail:"長射程・高威力" },
@@ -198,9 +205,9 @@ function dealDamage(enemy, type, damage) {
   damageRankingDirty = true;
 }
 
-const cells = Array.from({length:96}, (_, index) => {
-  const x = index % 12;
-  const y = Math.floor(index / 12);
+function createCell(_, index) {
+  const x = index % columns;
+  const y = Math.floor(index / columns);
   const road = path.some(([px,py]) => px === x && py === y);
   const button = document.createElement("button");
   button.className = road ? "tile road" : "tile";
@@ -285,7 +292,39 @@ const cells = Array.from({length:96}, (_, index) => {
   };
   tiles.append(button);
   return cell;
-});
+}
+
+const courseSelect = get("course");
+let currentCourse = "landscape";
+
+function loadCourse(id) {
+  const course = courses[id];
+  ({columns, rows, path} = course);
+  currentCourse = id;
+  courseSelect.value = id;
+  const board = get("board");
+  board.dataset.course = id;
+  board.style.setProperty("--columns", columns);
+  board.style.setProperty("--rows", rows);
+  get("entrance-label").textContent = course.entrance + " · 敵の入口";
+  get("base-label").textContent = course.base + " · 防衛基地";
+  boardViewport.scrollLeft = 0;
+  boardViewport.scrollTop = 0;
+  tiles.replaceChildren();
+  cells = Array.from({length:columns * rows}, createCell);
+  drawTerrain();
+  reset();
+}
+
+courseSelect.onchange = () => {
+  const id = courseSelect.value;
+  if (id === currentCourse) return;
+  if ((wave > 0 || towers.length > 0) && !window.confirm("コースを変更すると、現在の挑戦は終了します。変更しますか？")) {
+    courseSelect.value = currentCourse;
+    return;
+  }
+  loadCourse(id);
+};
 
 function selectMergeSource(cell) {
   mergeSource?.button.classList.remove("merge-source");
@@ -295,10 +334,10 @@ function selectMergeSource(cell) {
   towerRange.hidden = !tower;
   if (!tower) return;
   const diameter = tower.type.range * 2;
-  towerRange.style.left = ((tower.x + .5) / 12 * 100) + "%";
-  towerRange.style.top = ((tower.y + .5) / 8 * 100) + "%";
-  towerRange.style.width = (diameter / 12 * 100) + "%";
-  towerRange.style.height = (diameter / 8 * 100) + "%";
+  towerRange.style.left = ((tower.x + .5) / columns * 100) + "%";
+  towerRange.style.top = ((tower.y + .5) / rows * 100) + "%";
+  towerRange.style.width = (diameter / columns * 100) + "%";
+  towerRange.style.height = (diameter / rows * 100) + "%";
   towerRange.style.setProperty("--range-color", tower.type.color);
 }
 
@@ -461,7 +500,8 @@ function spawn() {
   el.append(body);
   el.append(document.createElement("i"));
   effects.append(el);
-  enemies.push({el, boss, hp, maxHp:hp, speed:boss ? .72 : heavy ? .85 : fast ? 2.45 : 1.48, slow:0, progress:0, x:0, y:2, reward:heavy ? 7 : 4});
+  const [x, y] = path[0];
+  enemies.push({el, boss, hp, maxHp:hp, speed:boss ? .72 : heavy ? .85 : fast ? 2.45 : 1.48, slow:0, progress:0, x, y, reward:heavy ? 7 : 4});
   if (boss) note("第" + wave + "ウェーブのボスが出現しました。");
 }
 
@@ -470,9 +510,9 @@ function beam(source, enemy, type) {
   el.className = type.chainRange ? "shot lightning-shot" : "shot";
   const dx = enemy.x - source.x;
   const dy = enemy.y - source.y;
-  el.style.left = ((source.x + .5) / 12 * 100) + "%";
-  el.style.top = ((source.y + .5) / 8 * 100) + "%";
-  el.style.width = (Math.hypot(dx,dy) / 12 * 100) + "%";
+  el.style.left = ((source.x + .5) / columns * 100) + "%";
+  el.style.top = ((source.y + .5) / rows * 100) + "%";
+  el.style.width = (Math.hypot(dx,dy) / columns * 100) + "%";
   el.style.transform = "rotate(" + Math.atan2(dy,dx) + "rad)";
   el.style.setProperty("--beam", type.color);
   effects.append(el);
@@ -580,8 +620,8 @@ function update(dt) {
     enemy.el.style.setProperty("--lean", (nextY - y) * 7 + "deg");
     const walkFrame = Math.floor(enemy.progress * (enemy.speed > 2 ? 10 : 8)) % 4;
     enemy.el.dataset.walk = enemy.baseAttackTime === undefined ? walkFrame : "";
-    enemy.el.style.left = ((enemy.x + .5) / 12 * 100) + "%";
-    enemy.el.style.top = ((enemy.y + .5) / 8 * 100) + "%";
+    enemy.el.style.left = ((enemy.x + .5) / columns * 100) + "%";
+    enemy.el.style.top = ((enemy.y + .5) / rows * 100) + "%";
     enemy.el.classList.toggle("chilled", enemy.slow > 0 && enemy.baseAttackTime === undefined);
   }
   for (const tower of towers) {
@@ -680,7 +720,7 @@ function update(dt) {
   if (changed) refresh();
 }
 
-reset();
+loadCourse(currentCourse);
 let previous;
 function frame(now) {
   if (previous !== undefined) {

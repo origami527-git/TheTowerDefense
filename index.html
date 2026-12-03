@@ -19,7 +19,9 @@
 </section>
 <div class="layout">
 <section class="field" aria-label="戦場">
-<div class="legend"><span>西門 · 敵の入口</span><span>東門 · 防衛基地</span><button id="board-zoom" class="quiet" type="button" aria-label="盤面を拡大" aria-pressed="false"><span aria-hidden="true">⛶</span></button></div>
+<div class="legend"><span id="entrance-label">西門 · 敵の入口</span><span id="base-label">東門 · 防衛基地</span>
+<select id="course" aria-label="コース"><option value="landscape">横長コース</option><option value="portrait">縦長コース</option></select>
+<button id="board-zoom" class="quiet" type="button" aria-label="盤面を拡大" aria-pressed="false"><span aria-hidden="true">⛶</span></button></div>
 <div id="board-viewport" role="region" aria-label="盤面">
 <div id="board"><canvas id="terrain" width="192" height="128" aria-hidden="true"></canvas><div id="tiles"></div><div id="tower-range" aria-hidden="true" hidden></div><div id="effects" aria-hidden="true"></div></div>
 </div>
