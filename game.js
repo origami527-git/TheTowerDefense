@@ -51,16 +51,18 @@ function drawTerrain() {
   }
 }
 const types = [
-  { name:"連射塔", price:65, range:2.6, damage:13, delay:.43, color:"#a8e9b2", detail:"近距離・高連射" },
+  { name:"連射塔", price:65, range:2.6, damage:11, delay:.43, color:"#a8e9b2", detail:"近距離・高連射" },
   { name:"狙撃塔", price:100, range:4.3, damage:53, delay:1.5, color:"#f9c982", detail:"長射程・高威力" },
   { name:"氷結塔", price:85, range:2.8, damage:8, delay:.72, color:"#90def4", detail:"合成で減速が強化", damageGrowth:1.45, slow:{percent:20, percentPerLevel:4, duration:.5, durationPerLevel:.08} },
   { name:"雷撃塔", price:110, range:2, damage:18, delay:.9, color:"#d5acff", detail:"最大3体に連鎖", chainRange:1.6 },
-  { name:"毒塔", price:95, range:3.2, damage:3, delay:1, color:"#bde86d", detail:"3秒間、毒でHPを削る", poison:{damagePerSecond:8, duration:3} }
+  { name:"毒塔", price:95, range:3.2, damage:3, delay:1, color:"#bde86d", detail:"3秒間、毒でHPを削る", poison:{damagePerSecond:8, duration:3} },
+  { name:"大砲塔", price:200, range:2.4, damage:19, delay:2.1, color:"#edaa7b", detail:"敵を押し戻し、1秒停止", projectileSpeed:4, knockback:{normal:.65, heavy:.4, boss:.2, stopDuration:1, cooldown:.5} },
+  { name:"破甲塔", price:120, range:3.1, damage:7, delay:1.5, color:"#f08b77", detail:"被ダメージ増加・3秒", sunder:{percent:20, percentPerLevel:2, duration:3} }
 ];
 const startingGold = 180;
 const maxTowerLevel = 10;
 const mergeDamageMultiplier = 1.75;
-const towerSpriteTypes = ["rapid", "sniper", "frost", "lightning", "poison"];
+const towerSpriteTypes = ["rapid", "sniper", "frost", "lightning", "poison", "cannon", "sunder"];
 const towerSpriteLevels = [1, 1, 3, 3, 5, 5, 7, 7, 7, 10];
 const waveReward = 14;
 const saveKey = "suirei-defense-progress-v1";
@@ -96,6 +98,19 @@ function permanentCost(level) { return 12 + 6 * level; }
 let mergeSource = null;
 let draggedCell = null;
 const get = id => document.getElementById(id);
+const resourceDisplays = ["gold", "crystals"].map(id => {
+  const original = get(id);
+  const floating = get("floating-" + id);
+  return {original, floating, value: floating.lastElementChild};
+});
+const floatingByStat = new Map(resourceDisplays.map(({original, floating}) => [original.parentElement, floating]));
+const resourceVisibility = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    floatingByStat.get(entry.target).hidden = entry.isIntersecting;
+  }
+});
+for (const stat of floatingByStat.keys()) resourceVisibility.observe(stat);
+
 const boardZoom = get("board-zoom");
 const boardViewport = get("board-viewport");
 
@@ -131,6 +146,7 @@ fastForwardButton.onclick = () => {
 let autoWave = false;
 let nextWaveTimer;
 let gold, life, wave, selected, phase, remaining, spawnIn, towers, enemies, shots;
+let cannonballs = [];
 let maxLife;
 let defenseIncomeTime;
 
@@ -199,6 +215,7 @@ function renderDamageRanking() {
 }
 
 function dealDamage(enemy, type, damage) {
+  if (enemy.sunder) damage *= 1 + enemy.sunder.percent / 100;
   const stats = damageByType.get(type);
   stats.total += Math.min(enemy.hp, damage);
   enemy.hp -= damage;
@@ -391,7 +408,11 @@ for (const {id, label} of upgrades) {
 }
 
 function refresh() {
-  get("crystals").textContent = progress.crystals + " C";
+  const balances = [gold + " G", progress.crystals + " C"];
+  for (const [index, {original, value}] of resourceDisplays.entries()) {
+    original.textContent = balances[index];
+    value.textContent = balances[index];
+  }
   get("save-warning").hidden = storageAvailable;
   for (const {id, label, effect} of upgrades) {
     const button = get(id);
@@ -402,7 +423,6 @@ function refresh() {
     button.append(description);
     button.disabled = progress.crystals < cost;
   }
-  get("gold").textContent = gold + " G";
   get("life").textContent = life;
   get("best-wave").textContent = progress.bestWave || "—";
   get("wave").textContent = wave + " / ∞";
@@ -435,6 +455,7 @@ function reset() {
   towers = [];
   enemies = [];
   shots = [];
+  cannonballs = [];
   effects.replaceChildren();
   for (const cell of cells) clearTower(cell);
   refresh();
@@ -485,7 +506,7 @@ function spawn() {
   const heavy = wave >= 3 && remaining % 4 === 0;
   const fast = !heavy && wave >= 2 && remaining % 3 === 0;
   const baseHp = 45 + 11.6 * (wave - 1) + Math.max(0, wave - 10) ** 1.65;
-  const hp = baseHp * (boss ? 4 : heavy ? 2.2 : fast ? .72 : 1);
+  const hp = baseHp * (boss ? 6 : heavy ? 2.2 : fast ? .72 : 1);
   const el = document.createElement("div");
   el.className = boss ? "actor boss" : heavy ? "actor heavy" : fast ? "actor fast" : "actor";
   const sprite = document.createElement("img");
@@ -501,7 +522,7 @@ function spawn() {
   el.append(document.createElement("i"));
   effects.append(el);
   const [x, y] = path[0];
-  enemies.push({el, boss, hp, maxHp:hp, speed:boss ? .72 : heavy ? .85 : fast ? 2.45 : 1.48, slow:0, progress:0, x, y, reward:heavy ? 7 : 4});
+  enemies.push({el, boss, heavy, hp, maxHp:hp, speed:boss ? .72 : heavy ? .85 : fast ? 2.45 : 1.48, slow:0, progress:0, x, y, reward:heavy ? 7 : 4});
   if (boss) note("第" + wave + "ウェーブのボスが出現しました。");
 }
 
@@ -517,6 +538,45 @@ function beam(source, enemy, type) {
   el.style.setProperty("--beam", type.color);
   effects.append(el);
   shots.push({el, time:type.chainRange ? .2 : .11});
+}
+
+function positionCannonEffect(el, x, y) {
+  el.style.left = ((x + .5) / columns * 100) + "%";
+  el.style.top = ((y + .5) / rows * 100) + "%";
+}
+
+function fireCannon(tower, target, damage) {
+  const el = document.createElement("div");
+  el.className = "cannonball";
+  positionCannonEffect(el, tower.x, tower.y);
+  effects.append(el);
+  cannonballs.push({el, x:tower.x, y:tower.y, type:tower.type, target, damage});
+}
+
+function updateCannonballs(dt) {
+  cannonballs = cannonballs.filter(ball => {
+    const {el, target, type, damage} = ball;
+    if (phase !== "running" || target.hp <= 0) {
+      el.remove();
+      return false;
+    }
+    const dx = target.x - ball.x;
+    const dy = target.y - ball.y;
+    const distance = Math.hypot(dx, dy);
+    const travel = type.projectileSpeed * dt;
+    if (distance > travel) {
+      ball.x += dx * travel / distance;
+      ball.y += dy * travel / distance;
+      positionCannonEffect(el, ball.x, ball.y);
+      return true;
+    }
+    el.className = "cannon-impact";
+    positionCannonEffect(el, target.x, target.y);
+    shots.push({el, time:.15});
+    dealDamage(target, type, damage);
+    if (target.hp > 0) pushEnemy(target, type.knockback);
+    return false;
+  });
 }
 
 function burstBoss(enemy) {
@@ -550,12 +610,39 @@ function chainLightning(first, type, damage) {
       }
     }
     if (!nearest) break;
-    chainDamage *= .5;
+    chainDamage *= .6;
     dealDamage(nearest, type, chainDamage);
     beam(previous, nearest, type);
     hit.add(nearest);
     previous = nearest;
   }
+}
+
+function positionEnemy(enemy) {
+  const step = Math.min(path.length - 2, Math.floor(enemy.progress));
+  const fraction = enemy.progress - step;
+  const [x, y] = path[step];
+  const [nextX, nextY] = path[step + 1];
+  enemy.x = x + (nextX - x) * fraction;
+  enemy.y = y + (nextY - y) * fraction;
+  enemy.el.style.setProperty("--facing", nextX < x ? -1 : 1);
+  enemy.el.style.setProperty("--lean", (nextY - y) * 7 + "deg");
+  const walking = enemy.baseAttackTime === undefined && !(enemy.stoppedFor > 0);
+  const walkFrame = Math.floor(enemy.progress * (enemy.speed > 2 ? 10 : 8)) % 4;
+  enemy.el.dataset.walk = walking ? walkFrame : "";
+  enemy.el.style.left = ((enemy.x + .5) / columns * 100) + "%";
+  enemy.el.style.top = ((enemy.y + .5) / rows * 100) + "%";
+  enemy.el.classList.toggle("chilled", enemy.slow > 0 && walking);
+}
+
+function pushEnemy(enemy, knockback) {
+  if (enemy.knockbackLockout > 0) return;
+  const distance = enemy.boss ? knockback.boss : enemy.heavy ? knockback.heavy : knockback.normal;
+  enemy.progress = Math.max(0, enemy.progress - distance);
+  enemy.baseAttackTime = undefined;
+  enemy.stoppedFor = enemy.boss ? 0 : knockback.stopDuration;
+  enemy.knockbackLockout = enemy.stoppedFor + knockback.cooldown;
+  positionEnemy(enemy);
 }
 
 function update(dt) {
@@ -565,6 +652,7 @@ function update(dt) {
     shot.el.remove();
     return false;
   });
+  updateCannonballs(dt);
   if (phase !== "running") return;
   let changed = false;
   defenseIncomeTime += dt;
@@ -581,6 +669,7 @@ function update(dt) {
     spawnIn = .72;
   }
   for (const enemy of enemies) {
+    if (enemy.hp <= 0) continue;
     if (enemy.poison) {
       const poison = enemy.poison;
       const elapsed = Math.min(dt, poison.remaining);
@@ -592,37 +681,34 @@ function update(dt) {
       }
       if (enemy.hp <= 0) continue;
     }
+    if (enemy.sunder) {
+      enemy.sunder.remaining -= dt;
+      if (enemy.sunder.remaining <= 0) {
+        enemy.sunder = undefined;
+        enemy.el.classList.remove("sundered");
+      }
+    }
+    if (enemy.knockbackLockout > 0) enemy.knockbackLockout = Math.max(0, enemy.knockbackLockout - dt);
     if (enemy.baseAttackTime !== undefined) {
       enemy.baseAttackTime += dt;
+      enemy.slow = Math.max(0, enemy.slow - dt);
       continue;
     }
+    const stoppedTime = Math.min(dt, enemy.stoppedFor ?? 0);
+    enemy.stoppedFor = Math.max(0, (enemy.stoppedFor ?? 0) - stoppedTime);
+    enemy.slow -= stoppedTime;
+    const movingTime = dt - stoppedTime;
     const speed = enemy.speed * (enemy.slow > 0 ? 1 - enemy.slowPercent / 100 : 1);
     const lastStep = path.length - 1;
     const timeToBase = (lastStep - enemy.progress) / speed;
-    enemy.slow -= dt;
-    if (dt >= timeToBase) {
+    enemy.slow -= movingTime;
+    if (movingTime >= timeToBase) {
       enemy.progress = lastStep;
-      enemy.baseAttackTime = dt - timeToBase;
-      [enemy.x, enemy.y] = path[lastStep];
+      enemy.baseAttackTime = movingTime - timeToBase;
     } else {
-      enemy.progress += dt * speed;
-      const step = Math.floor(enemy.progress);
-      const [x,y] = path[step];
-      const [nx,ny] = path[step + 1];
-      const fraction = enemy.progress - step;
-      enemy.x = x + (nx-x) * fraction;
-      enemy.y = y + (ny-y) * fraction;
+      enemy.progress += movingTime * speed;
     }
-    const headingStep = Math.min(lastStep - 1, Math.floor(enemy.progress));
-    const [x, y] = path[headingStep];
-    const [nextX, nextY] = path[headingStep + 1];
-    enemy.el.style.setProperty("--facing", nextX < x ? -1 : 1);
-    enemy.el.style.setProperty("--lean", (nextY - y) * 7 + "deg");
-    const walkFrame = Math.floor(enemy.progress * (enemy.speed > 2 ? 10 : 8)) % 4;
-    enemy.el.dataset.walk = enemy.baseAttackTime === undefined ? walkFrame : "";
-    enemy.el.style.left = ((enemy.x + .5) / columns * 100) + "%";
-    enemy.el.style.top = ((enemy.y + .5) / rows * 100) + "%";
-    enemy.el.classList.toggle("chilled", enemy.slow > 0 && enemy.baseAttackTime === undefined);
+    positionEnemy(enemy);
   }
   for (const tower of towers) {
     tower.cooldown = Math.max(0, tower.cooldown - dt);
@@ -633,7 +719,8 @@ function update(dt) {
     for (const enemy of enemies) {
       if (enemy.hp <= 0 || Math.hypot(enemy.x-tower.x, enemy.y-tower.y) > type.range) continue;
       if (!target || enemy.progress > target.progress) target = enemy;
-      if (type.poison && !enemy.poison && (!freshTarget || enemy.progress > freshTarget.progress)) {
+      const needsEffect = (type.poison && !enemy.poison) || (type.sunder && !enemy.sunder);
+      if (needsEffect && (!freshTarget || enemy.progress > freshTarget.progress)) {
         freshTarget = enemy;
       }
     }
@@ -643,6 +730,10 @@ function update(dt) {
     const levelsGained = tower.level - 1;
     const damageGrowth = type.damageGrowth ?? mergeDamageMultiplier;
     const damage = type.damage * attackMultiplier * damageGrowth ** levelsGained;
+    if (type.projectileSpeed) {
+      fireCannon(tower, target, damage);
+      continue;
+    }
     dealDamage(target, type, damage);
     if (type.slow && target.baseAttackTime === undefined) {
       const slowPercent = type.slow.percent + type.slow.percentPerLevel * levelsGained;
@@ -657,6 +748,13 @@ function update(dt) {
       if (!target.poison || damagePerSecond >= target.poison.damagePerSecond) {
         target.poison = {type, damagePerSecond, remaining:type.poison.duration};
         target.el.classList.add("poisoned");
+      }
+    }
+    if (type.sunder && target.hp > 0) {
+      const percent = type.sunder.percent + type.sunder.percentPerLevel * levelsGained;
+      if (!target.sunder || percent >= target.sunder.percent) {
+        target.sunder = {percent, remaining:type.sunder.duration};
+        target.el.classList.add("sundered");
       }
     }
     beam(tower, target, type);
