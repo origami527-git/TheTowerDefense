@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>翠嶺防衛線</title>
+<title>翠の砦</title>
 <link rel="stylesheet" href="style.css">
 <script src="game.js" defer></script>
 </head>
 <body>
 <main>
-<header><div><p class="eyebrow">TOWER DEFENSE</p><h1>翠嶺防衛線</h1></div><button id="reset" class="quiet">リセット</button></header>
+<header><div><p class="eyebrow">TOWER DEFENSE</p><h1>翠の砦</h1></div><button id="reset" class="quiet">リセット</button></header>
 <section class="stats" aria-label="戦況">
 <div class="resource-stat"><span>ゴールド</span><strong id="gold"></strong><img src="gold.png" width="32" height="32" alt=""></div>
 <div class="resource-stat"><span>クリスタル</span><strong id="crystals"></strong><img src="crystal.png" width="32" height="32" alt=""></div>
@@ -25,39 +25,43 @@
 <section class="field" aria-label="戦場">
 <div class="legend"><span id="entrance-label">西門 · 敵の入口</span><span id="base-label">東門 · 防衛基地</span>
 <select id="course" aria-label="コース"><option value="landscape">横長コース</option><option value="portrait">縦長コース</option></select>
-<button id="board-zoom" class="quiet" type="button" aria-label="盤面を拡大" aria-pressed="false"><span aria-hidden="true">⛶</span></button></div>
+</div>
 <div id="board-viewport" role="region" aria-label="盤面">
 <div id="board"><canvas id="terrain" width="192" height="128" aria-hidden="true"></canvas><div id="tiles"></div><div id="tower-range" aria-hidden="true" hidden></div><div id="effects" aria-hidden="true"></div></div>
 </div>
+<div class="wave-controls" role="group" aria-label="ウェーブ操作">
+<button id="start" type="button">ウェーブ開始</button>
+<button id="fast-forward" class="quiet" type="button" aria-pressed="false" aria-describedby="speed-limit">早送り <span>1×</span></button>
+<button id="auto-wave" type="button" aria-pressed="false">自動で次へ <span aria-hidden="true">オフ</span></button>
+</div>
+<p id="speed-limit" class="hint" hidden></p>
 <p id="status" role="status"></p>
 </section>
 <aside>
-<div class="build-panel">
 <section class="construction">
 <h2>タワー建設</h2>
 <div id="shop"></div>
-<p class="hint">ゴールドでタワーを配置。同じ種類・同じLvのタワーを重ねるか、順に選ぶと合成できます。最大Lv.10。</p>
+<details class="construction-help">
+<summary>タワーの合成方法</summary>
+<p class="hint">同じ種類・同じLvのタワーを重ねるか、順に選ぶと合成できます。最大Lv.10。</p>
+</details>
 </section>
-<div class="wave-controls">
-<button id="start">ウェーブ開始</button>
-<button id="fast-forward" class="quiet" type="button" aria-pressed="false">早送り <span aria-hidden="true">1×</span></button>
-<button id="auto-wave" type="button" aria-pressed="false">次のウェーブに自動挑戦 <span aria-hidden="true">オフ</span></button>
-</div>
-</div>
-<div class="progress-panel">
-<section class="damage-ranking" aria-labelledby="damage-title" hidden>
-<h3 id="damage-title">累計で削ったHPランキング</h3>
-<ol id="damage-ranking"></ol>
-</section>
-<section class="progression">
-<h2>永続強化</h2>
-<p class="hint">敵5体の撃破につきクリスタル1個を獲得。残高と強化は敗北後も維持されます。強化は次の挑戦から有効です。</p>
+<details class="progression">
+<summary>永続強化</summary>
+<p class="hint">敵5体の撃破で1クリスタル獲得。強化は次の挑戦から有効です。</p>
 <button class="pick" id="power"></button>
 <button class="pick" id="armor"></button>
-<p class="hint" id="save-warning" hidden>ブラウザに保存できません。進行はページを閉じるまで保持されます。</p>
+<details>
+<summary>タワー別の攻撃力強化</summary>
+<div id="tower-upgrades"></div>
+</details>
 <button id="reset-all" class="quiet" type="button">全データ初期化</button>
-</section>
-</div>
+</details>
+<details class="damage-ranking" hidden>
+<summary>タワー別の累計ダメージ</summary>
+<ol id="damage-ranking"></ol>
+</details>
+<p class="hint" id="save-warning" hidden>ブラウザに保存できません。進行はページを閉じるまで保持されます。</p>
 </aside>
 </div>
 </main>
