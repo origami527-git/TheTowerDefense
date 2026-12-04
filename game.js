@@ -57,12 +57,13 @@ const types = [
   { name:"雷撃塔", price:110, range:2, damage:20, delay:.9, color:"#d5acff", detail:"連鎖", chainRange:1.6 },
   { name:"毒塔", price:95, range:3.2, damage:3, delay:1, color:"#bde86d", detail:"継続DMG、回復阻害", poison:{damagePerSecond:9, duration:3} },
   { name:"大砲塔", price:200, range:2.4, damage:19, delay:2.1, color:"#edaa7b", detail:"ノックバック", projectileSpeed:4, knockback:{normal:.65, heavy:.4, boss:.2, stopDuration:1, cooldown:.5} },
-  { name:"破甲塔", price:120, range:3.1, damage:7, delay:1.5, color:"#f08b77", detail:"防御力低下", sunder:{percent:20, percentPerLevel:2, duration:3} }
+  { name:"破甲塔", price:120, range:3.1, damage:7, delay:1.5, color:"#f08b77", detail:"防御力低下", sunder:{percent:20, percentPerLevel:2, duration:3} },
+  { name:"金貨塔", price:115, range:2.7, damage:13, delay:.8, color:"#ffd66d", detail:"とどめで撃破ゴールド2倍", killGoldMultiplier:2 }
 ];
 const startingGold = 180;
 const maxTowerLevel = 10;
 const mergeDamageMultiplier = 1.75;
-const towerSpriteTypes = ["rapid", "sniper", "frost", "lightning", "poison", "cannon", "sunder"];
+const towerSpriteTypes = ["rapid", "sniper", "frost", "lightning", "poison", "cannon", "sunder", "gold"];
 const towerSpriteLevels = [1, 1, 3, 3, 5, 5, 7, 7, 7, 10];
 const waveReward = 14;
 const saveKey = "suirei-defense-progress-v1";
@@ -233,6 +234,9 @@ function dealDamage(enemy, type, damage) {
   if (enemy.sunder) damage *= 1 + enemy.sunder.percent / 100;
   const stats = damageByType.get(type);
   stats.total += Math.min(enemy.hp, damage);
+  if (enemy.hp > 0 && damage >= enemy.hp && type.killGoldMultiplier) {
+    enemy.reward *= type.killGoldMultiplier;
+  }
   enemy.hp -= damage;
   damageRankingDirty = true;
 }
@@ -264,6 +268,7 @@ function towerTooltip(tower) {
   if (type.knockback) lines.push("敵を押し戻し、" + format(type.knockback.stopDuration) + "秒停止（ボスは押し戻しのみ）");
   if (type.sunder) lines.push("被ダメージ +" + format(type.sunder.percent + type.sunder.percentPerLevel * levelsGained) +
     "%・" + format(type.sunder.duration) + "秒");
+  if (type.killGoldMultiplier) lines.push("とどめを刺すと、その敵の撃破ゴールドが" + type.killGoldMultiplier + "倍");
   return lines.join("\n");
 }
 
