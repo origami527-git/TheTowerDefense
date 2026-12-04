@@ -104,6 +104,9 @@ button:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
 .actor.fast { --body-width:63.6%; }
 .actor.heavy { --body-width:72%; }
 .actor.boss { --body-width:96%; }
+.actor.slime { --body-width:72%; }
+.actor.slime-mini { --body-width:46%; }
+.actor.recovering { box-shadow:0 0 6px #a8ff88, inset 0 0 7px #80ef85; border-radius:50%; }
 .heal-pulse {
   position:absolute;
   width:calc(100% / var(--columns));
@@ -145,6 +148,15 @@ button:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
   filter:drop-shadow(0 1px 2px #000a);
 }
 .enemy-sprite { width:100%; height:100%; object-fit:contain; }
+.enemy-cast-sprite,.actor.casting .enemy-sprite { display:none; }
+.actor.casting .enemy-cast-sprite { display:block; }
+@media (prefers-reduced-motion:no-preference) {
+  .actor.casting .enemy-cast-sprite { animation:raise-healer-staff .1s ease-out both; }
+}
+@keyframes raise-healer-staff {
+  from { translate:0 8%; filter:brightness(1); }
+  to { translate:0; filter:brightness(1.22) drop-shadow(0 0 2px #a8ff88); }
+}
 @media (prefers-reduced-motion:no-preference) {
   .actor[data-walk="0"] { --walk-position:0% 0%; }
   .actor[data-walk="1"] { --walk-position:100% 0%; }

@@ -65,6 +65,9 @@ const maxTowerLevel = 10;
 const mergeDamageMultiplier = 1.75;
 const towerSpriteTypes = ["rapid", "sniper", "frost", "lightning", "poison", "cannon", "sunder", "gold"];
 const towerSpriteLevels = [1, 1, 3, 3, 5, 5, 7, 7, 7, 10];
+const enemyHealWindup = .5;
+const enemyHealDuration = .5;
+const enemyHealCooldown = 2;
 const waveReward = 14;
 const saveKey = "suirei-defense-progress-v1";
 const powerBonusPercent = 5;
@@ -231,6 +234,7 @@ function renderDamageRanking() {
 }
 
 function dealDamage(enemy, type, damage) {
+  if (enemy.recovery) return false;
   if (enemy.sunder) damage *= 1 + enemy.sunder.percent / 100;
   const stats = damageByType.get(type);
   stats.total += Math.min(enemy.hp, damage);
@@ -239,6 +243,7 @@ function dealDamage(enemy, type, damage) {
   }
   enemy.hp -= damage;
   damageRankingDirty = true;
+  return true;
 }
 
 function towerDamageMultiplier(tower) {
@@ -563,16 +568,18 @@ get("reset-all").onclick = () => {
   note("全データを初期化しました。");
 };
 
-function spawn(healer) {
-  const boss = !healer && remaining === 1;
-  const heavy = !healer && wave >= 3 && remaining % 4 === 0;
-  const fast = !heavy && !healer && wave >= 2 && remaining % 3 === 0;
+function spawn(healer, splitFrom, splitProgress = 0) {
+  const scheduled = !healer && !splitFrom;
+  const boss = scheduled && remaining === 1;
+  const heavy = scheduled && wave >= 3 && remaining % 4 === 0;
+  const fast = scheduled && !heavy && wave >= 2 && remaining % 3 === 0;
+  const splitter = scheduled && wave >= 10 && remaining === 5;
   const baseHp = 45 + 11.6 * (wave - 1) + Math.max(0, wave - 10) ** 1.65;
-  const hp = baseHp * (boss ? 6 : heavy ? 2.2 : fast ? .72 : 1);
+  const hp = splitFrom ? splitFrom.maxHp * .25 : baseHp * (boss ? 6 : heavy ? 2.2 : fast ? .72 : 1);
   const el = document.createElement("div");
-  el.className = boss ? "actor boss" : heavy ? "actor heavy" : healer ? "actor healer" : fast ? "actor fast" : "actor";
+  const variant = boss ? "boss" : heavy ? "heavy" : healer ? "healer" : fast ? "fast" : (splitter || splitFrom) ? "slime" : "normal";
+  el.className = "actor " + (splitFrom ? "slime-mini" : variant);
   const sprite = document.createElement("img");
-  const variant = boss ? "boss" : heavy ? "heavy" : healer ? "healer" : fast ? "fast" : "normal";
   sprite.className = "enemy-sprite";
   sprite.src = "enemies/" + variant + "-idle.png";
   sprite.alt = "";
@@ -580,17 +587,29 @@ function spawn(healer) {
   body.className = "enemy-body";
   body.style.setProperty("--walk-sheet", 'url("enemies/' + variant + '-walk.png")');
   body.append(sprite);
+  if (healer) {
+    const castSprite = document.createElement("img");
+    castSprite.className = "enemy-sprite enemy-cast-sprite";
+    castSprite.src = "enemies/healer-cast.png";
+    castSprite.alt = "";
+    body.append(castSprite);
+  }
   el.append(body);
   el.append(document.createElement("i"));
   effects.append(el);
   const [x, y] = path[0];
-  enemies.push({
-    el, boss, heavy, hp, maxHp:hp,
-    speed:boss ? .72 : (heavy || healer) ? .85 : fast ? 2.45 : 1.48,
-    slow:0, progress:0, x, y,
-    reward:heavy ? 7 : healer ? 6 : 4,
-    healing:healer ? {cooldown:0, windup:0} : undefined
-  });
+  const enemy = {
+    el, boss, heavy, splitter, hp, maxHp:hp,
+    speed:boss ? .72 : (heavy || healer) ? .85 : fast ? 2.45 : splitFrom ? 1.7 : 1.48,
+    slow:0, progress:splitProgress, x, y,
+    reward:heavy ? 7 : healer ? 6 : splitFrom ? 1 : 4,
+    healCooldown:healer ? 0 : undefined
+  };
+  enemies.push(enemy);
+  if (splitFrom) {
+    positionEnemy(enemy);
+    el.style.setProperty("--hp", "100%");
+  }
   if (boss) note("第" + wave + "ウェーブのボスが出現しました。");
 }
 
@@ -614,34 +633,51 @@ function positionEffect(el, x, y) {
 }
 
 function healAlly(healer, dt) {
-  const healing = healer.healing;
-  if (healing.cooldown > 0) {
-    healing.cooldown = Math.max(0, healing.cooldown - dt);
-    if (healing.cooldown > 0) return;
-  }
-  const preparing = healing.windup > 0;
+  healer.healCooldown = Math.max(0, healer.healCooldown - dt);
+  if (healer.healCooldown > 0 || healer.stoppedFor) return;
+  const preparing = healer.healWindup > 0;
   if (preparing) {
-    healing.windup = Math.max(0, healing.windup - dt);
-    if (healing.windup > 0) return;
+    healer.healWindup = Math.max(0, healer.healWindup - dt);
+    if (healer.healWindup > 1e-9) return;
+    healer.healWindup = 0;
   }
   let target;
   for (const enemy of enemies) {
-    if (enemy.poison || enemy.hp <= 0 || enemy.hp >= enemy.maxHp) continue;
+    if (enemy.poison || enemy.recovery || enemy.hp <= 0 || enemy.hp >= enemy.maxHp) continue;
     if (Math.hypot(enemy.x - healer.x, enemy.y - healer.y) > 1.8) continue;
     if (!target || enemy.hp / enemy.maxHp < target.hp / target.maxHp) target = enemy;
   }
   if (!target) return;
   if (!preparing) {
-    healing.windup = .5;
+    healer.healWindup = enemyHealWindup;
     return;
   }
-  healing.cooldown = 2;
-  target.hp = Math.min(target.maxHp, target.hp + healer.maxHp * .2);
+  healer.healCooldown = enemyHealDuration + enemyHealCooldown;
+  target.recovery = {healer, initialHp:target.hp, elapsed:0};
+  healer.casting = true;
+  healer.el.classList.add("casting");
+  healer.el.dataset.walk = "";
+  target.el.dataset.walk = "";
+  target.el.classList.add("recovering");
   const pulse = document.createElement("div");
   pulse.className = "heal-pulse";
   positionEffect(pulse, target.x, target.y);
   effects.append(pulse);
   shots.push({el:pulse, time:.6});
+}
+
+function advanceRecovery(enemy, dt) {
+  const recovery = enemy.recovery;
+  recovery.elapsed += dt;
+  if (recovery.elapsed >= enemyHealDuration - 1e-9) {
+    enemy.hp = enemy.maxHp;
+    enemy.recovery = undefined;
+    enemy.el.classList.remove("recovering");
+    recovery.healer.casting = false;
+    recovery.healer.el.classList.remove("casting");
+    return;
+  }
+  enemy.hp = recovery.initialHp + (enemy.maxHp - recovery.initialHp) * recovery.elapsed / enemyHealDuration;
 }
 
 function fireCannon(tower, target, damage) {
@@ -672,8 +708,7 @@ function updateCannonballs(dt) {
     el.className = "cannon-impact";
     positionEffect(el, target.x, target.y);
     shots.push({el, time:.15});
-    dealDamage(target, type, damage);
-    if (target.hp > 0) pushEnemy(target, type.knockback);
+    if (dealDamage(target, type, damage) && target.hp > 0) pushEnemy(target, type.knockback);
     return false;
   });
 }
@@ -726,7 +761,7 @@ function positionEnemy(enemy) {
   enemy.y = y + (nextY - y) * fraction;
   enemy.el.style.setProperty("--facing", nextX < x ? -1 : 1);
   enemy.el.style.setProperty("--lean", (nextY - y) * 7 + "deg");
-  const walking = enemy.baseAttackTime === undefined && !(enemy.stoppedFor > 0);
+  const walking = enemy.baseAttackTime === undefined && !(enemy.stoppedFor > 0) && !enemy.casting && !enemy.recovery;
   const walkFrame = Math.floor(enemy.progress * (enemy.speed > 2 ? 10 : 8)) % 4;
   enemy.el.dataset.walk = walking ? walkFrame : "";
   enemy.el.style.left = ((enemy.x + .5) / columns * 100) + "%";
@@ -735,7 +770,7 @@ function positionEnemy(enemy) {
 }
 
 function pushEnemy(enemy, knockback) {
-  if (enemy.knockbackLockout > 0) return;
+  if (enemy.knockbackLockout > 0 || enemy.casting) return;
   const distance = enemy.boss ? knockback.boss : enemy.heavy ? knockback.heavy : knockback.normal;
   enemy.progress = Math.max(0, enemy.progress - distance);
   enemy.baseAttackTime = undefined;
@@ -801,6 +836,10 @@ function update(dt) {
     const stoppedTime = Math.min(dt, enemy.stoppedFor ?? 0);
     enemy.stoppedFor = Math.max(0, (enemy.stoppedFor ?? 0) - stoppedTime);
     enemy.slow -= stoppedTime;
+    if (enemy.casting || enemy.recovery) {
+      enemy.slow = Math.max(0, enemy.slow - (dt - stoppedTime));
+      continue;
+    }
     const movingTime = dt - stoppedTime;
     const speed = enemy.speed * (enemy.slow > 0 ? 1 - enemy.slowPercent / 100 : 1);
     const lastStep = path.length - 1;
@@ -813,9 +852,6 @@ function update(dt) {
       enemy.progress += movingTime * speed;
     }
     positionEnemy(enemy);
-  }
-  for (const enemy of enemies) {
-    if (enemy.hp > 0 && enemy.healing && !enemy.stoppedFor) healAlly(enemy, dt);
   }
   for (const tower of towers) {
     tower.cooldown = Math.max(0, tower.cooldown - dt);
@@ -841,7 +877,10 @@ function update(dt) {
       fireCannon(tower, target, damage);
       continue;
     }
-    dealDamage(target, type, damage);
+    const damaged = dealDamage(target, type, damage);
+    beam(tower, target, type);
+    if (type.chainRange) chainLightning(target, type, damage);
+    if (!damaged) continue;
     if (type.slow && target.baseAttackTime === undefined) {
       const slowPercent = type.slow.percent + type.slow.percentPerLevel * levelsGained;
       if (target.slow <= 0 || slowPercent >= target.slowPercent) {
@@ -864,10 +903,15 @@ function update(dt) {
         target.el.classList.add("sundered");
       }
     }
-    beam(tower, target, type);
-    if (type.chainRange) chainLightning(target, type, damage);
+  }
+  for (const enemy of enemies) {
+    if (enemy.recovery) advanceRecovery(enemy, dt);
+  }
+  for (const enemy of enemies) {
+    if (enemy.hp > 0 && enemy.healCooldown !== undefined) healAlly(enemy, dt);
   }
   let kills = 0;
+  const defeatedSlimes = [];
   enemies = enemies.filter(enemy => {
     if (enemy.hp > 0) {
       const hits = Math.floor((enemy.baseAttackTime ?? 0) + 1e-9);
@@ -882,10 +926,19 @@ function update(dt) {
     gold += enemy.reward;
     kills++;
     if (enemy.boss) burstBoss(enemy);
+    if (enemy.splitter) defeatedSlimes.push(enemy);
     enemy.el.remove();
     changed = true;
     return false;
   });
+  for (const slime of defeatedSlimes) {
+    const spacing = .4;
+    const center = Math.max(spacing, Math.min(path.length - 1 - spacing, slime.progress));
+    spawn(false, slime, center - spacing);
+    spawn(false, slime, center);
+    spawn(false, slime, center + spacing);
+    note("分裂スライムが小型3体に分裂しました。");
+  }
   if (kills) {
     const credit = progress.crystalRemainder + kills;
     progress.crystals += Math.floor(credit / 5);
