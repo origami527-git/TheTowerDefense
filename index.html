@@ -9,7 +9,7 @@
 </head>
 <body>
 <main>
-<header><div><p class="eyebrow">TOWER DEFENSE</p><h1>翠の砦</h1></div><button id="reset" class="quiet">リセット</button></header>
+<header><div><p class="eyebrow">TOWER DEFENSE</p><h1><button id="debug-open" type="button" aria-haspopup="dialog">翠の砦</button></h1></div><button id="reset" class="quiet">リセット</button></header>
 <section class="stats" aria-label="戦況">
 <div class="resource-stat"><span>ゴールド</span><strong id="gold"></strong><img src="gold.png" width="32" height="32" alt=""></div>
 <div class="resource-stat"><span>クリスタル</span><strong id="crystals"></strong><img src="crystal.png" width="32" height="32" alt=""></div>
@@ -24,7 +24,10 @@
 <div class="layout">
 <section class="field" aria-label="戦場">
 <div class="legend"><span id="entrance-label">西門 · 敵の入口</span><span id="base-label">東門 · 防衛基地</span>
-<select id="course" aria-label="コース"><option value="landscape">横長コース</option><option value="portrait">縦長コース</option></select>
+<select id="course" aria-label="マップと盤面の向き">
+<optgroup label="第1マップ · 翠嶺"><option value="landscape">翠嶺（横長）</option><option value="portrait">翠嶺（縦長）</option></optgroup>
+<optgroup label="第2マップ"><option value="ravine">晶石峡谷</option></optgroup>
+</select>
 </div>
 <div id="board-viewport" role="region" aria-label="盤面">
 <div id="board"><canvas id="terrain" width="192" height="128" aria-hidden="true"></canvas><div id="tiles"></div><div id="tower-range" aria-hidden="true" hidden></div><div id="effects" aria-hidden="true"></div></div>
@@ -46,25 +49,47 @@
 <p class="hint">同じ種類・同じLvのタワーを重ねるか、順に選ぶと合成できます。最大Lv.10。</p>
 </details>
 </section>
+<section class="upgrade-section" aria-labelledby="upgrade-title">
+<div class="upgrade-heading">
+<h2 id="upgrade-title">永続強化</h2>
+<button id="reset-all" class="quiet" type="button">全データ削除</button>
+</div>
 <details class="progression">
-<summary>永続強化</summary>
+<summary>基本強化</summary>
 <p class="hint">敵5体の撃破で1クリスタル獲得。強化は次の挑戦から有効です。</p>
 <button class="pick" id="power"></button>
 <button class="pick" id="armor"></button>
-<details>
-<summary>タワー別の攻撃力強化</summary>
+</details>
+<details class="progression">
+<summary>タワー強化</summary>
 <div id="tower-upgrades"></div>
 </details>
-<button id="reset-all" class="quiet" type="button">全データ初期化</button>
-</details>
-<details class="damage-ranking" hidden>
+</section>
+<details class="tower-ranking" hidden>
 <summary>タワー別の累計ダメージ</summary>
 <ol id="damage-ranking"></ol>
+</details>
+<details class="tower-ranking" hidden>
+<summary>タワー別の購入金額</summary>
+<ol id="purchase-ranking"></ol>
 </details>
 <p class="hint" id="save-warning" hidden>ブラウザに保存できません。進行はページを閉じるまで保持されます。</p>
 </aside>
 </div>
 </main>
+<dialog id="tower-unlock" aria-labelledby="tower-unlock-title" aria-describedby="tower-unlock-description">
+  <h2 id="tower-unlock-title">タワー解放</h2>
+  <p id="tower-unlock-description"></p>
+  <form method="dialog"><button class="quiet" autofocus>閉じる</button></form>
+</dialog>
+<dialog id="debug-confirm" aria-labelledby="debug-title" aria-describedby="debug-description">
+  <h2 id="debug-title">デバッグモード</h2>
+  <p id="debug-description">ゴールドとクリスタルを無制限にし、最高ウェーブを50にしますか？</p>
+  <form method="dialog" class="defeat-actions">
+    <button class="quiet" autofocus>いいえ</button>
+    <button id="debug-enable" class="quiet" type="button">はい</button>
+  </form>
+</dialog>
 <dialog id="defeat" aria-labelledby="defeat-title">
   <h2 id="defeat-title">敗北</h2>
   <p>基地が陥落しました。</p>
