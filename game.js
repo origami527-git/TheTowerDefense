@@ -69,7 +69,7 @@ const types = [
   { name:"雷撃塔", price:110, range:2.1, damage:21, delay:.9, color:"#d5acff", detail:"連鎖", chainRange:1.6 },
   { name:"火炎塔", price:70, range:2.3, damage:10, delay:.7, color:"#ff9c55", unlockWave:5, detail:"範囲攻撃", blast:{range:1, additionalTargets:4, damageRatio:.6} },
   { name:"毒塔", price:95, range:3.2, damage:3, delay:1, color:"#bde86d", unlockWave:10, detail:"継続DMG、回復阻害", poison:{damagePerSecond:9, duration:3} },
-  { name:"大砲塔", price:130, range:2.4, damage:19, delay:2.1, color:"#edaa7b", unlockWave:20, detail:"ノックバック", projectileSpeed:4, knockback:{normal:.65, heavy:.4, boss:.2, stopDuration:1, cooldown:1} },
+  { name:"大砲塔", price:105, range:2.4, damage:19, delay:2.1, color:"#edaa7b", unlockWave:20, detail:"ノックバック", projectileSpeed:4, knockback:{normal:.65, heavy:.4, boss:.2, stopDuration:1, cooldown:1} },
   { name:"破甲塔", price:120, range:3.1, damage:7, delay:1.2, color:"#f08b77", unlockWave:30, detail:"防御力低下", sunder:{percent:20, percentPerLevel:2, duration:3} },
   { name:"金貨塔", price:115, range:2.7, damage:13, delay:.8, color:"#ffd66d", unlockWave:40, detail:"とどめで獲得ゴールド増加", killGoldMultiplier:2 },
   { name:"支援塔", price:120, color:"#f5a7ed", unlockWave:50, detail:"攻撃力を強化", support:{percent:20, percentPerLevel:2} }
