@@ -10,7 +10,7 @@ const courses = {
   portrait: {columns:8, rows:12, path:landscapePath.map(([x, y]) => [y, x]), entrance:"北門", base:"南門"},
   ravine: {
     columns:14, rows:8, path:ravinePath, entrance:"西の坑口", base:"東の砦",
-    hpMultiplier:2, recordKey:"bestWaveRavine",
+    hpMultiplier:3, recordKey:"bestWaveRavine",
     terrain:["#343753", "#2c3048", "#454c70", "#6d7094", "#343047", "#797288", "#a39ab6", "#575371"]
   }
 };
@@ -64,14 +64,14 @@ function drawTerrain(colors = ["#2e5140", "#2a4b3b", "#3c6349", "#487453", "#594
 }
 const types = [
   { name:"連射塔", price:65, range:2.6, damage:11, delay:.42, color:"#a8e9b2", detail:"近距離・高連射" },
-  { name:"狙撃塔", price:100, range:4.3, damage:53, delay:1.6, color:"#f9c982", detail:"長射程・高威力" },
+  { name:"狙撃塔", price:100, range:4.3, damage:53, delay:1.7, color:"#f9c982", detail:"長射程・高威力" },
   { name:"氷結塔", price:85, range:2.8, damage:8, delay:.72, color:"#90def4", detail:"減速", damageGrowth:1.45, slow:{percent:20, percentPerLevel:4, duration:.5, durationPerLevel:.08} },
-  { name:"雷撃塔", price:110, range:2, damage:21, delay:.9, color:"#d5acff", detail:"連鎖", chainRange:1.6 },
+  { name:"雷撃塔", price:110, range:2.1, damage:21, delay:.9, color:"#d5acff", detail:"連鎖", chainRange:1.6 },
   { name:"火炎塔", price:70, range:2.3, damage:10, delay:.7, color:"#ff9c55", unlockWave:5, detail:"範囲攻撃", blast:{range:1, additionalTargets:4, damageRatio:.6} },
   { name:"毒塔", price:95, range:3.2, damage:3, delay:1, color:"#bde86d", unlockWave:10, detail:"継続DMG、回復阻害", poison:{damagePerSecond:9, duration:3} },
-  { name:"大砲塔", price:130, range:2.4, damage:19, delay:2.1, color:"#edaa7b", unlockWave:20, detail:"ノックバック", projectileSpeed:4, knockback:{normal:.65, heavy:.4, boss:.2, stopDuration:1, cooldown:.5} },
+  { name:"大砲塔", price:130, range:2.4, damage:19, delay:2.1, color:"#edaa7b", unlockWave:20, detail:"ノックバック", projectileSpeed:4, knockback:{normal:.65, heavy:.4, boss:.2, stopDuration:1, cooldown:1} },
   { name:"破甲塔", price:120, range:3.1, damage:7, delay:1.2, color:"#f08b77", unlockWave:30, detail:"防御力低下", sunder:{percent:20, percentPerLevel:2, duration:3} },
-  { name:"金貨塔", price:115, range:2.7, damage:13, delay:.8, color:"#ffd66d", unlockWave:40, detail:"とどめでゴールド2倍", killGoldMultiplier:2 },
+  { name:"金貨塔", price:115, range:2.7, damage:13, delay:.8, color:"#ffd66d", unlockWave:40, detail:"とどめで獲得ゴールド増加", killGoldMultiplier:2 },
   { name:"支援塔", price:120, color:"#f5a7ed", unlockWave:50, detail:"攻撃力を強化", support:{percent:20, percentPerLevel:2} }
 ];
 const startingGold = 180;
@@ -83,16 +83,21 @@ const enemyHealWindup = .5;
 const enemyHealDuration = .5;
 const enemyHealCooldown = 2;
 const waveReward = 14;
+const killsPerCrystal = 10;
 const treasureReward = 300;
 const saveKey = "suirei-defense-progress-v1";
 const powerBonusPercent = 5;
-const towerPowerBonusPercent = 2;
+const towerUpgradeBonusPercent = 2;
 const towerUpgrades = types.flatMap((type, index) => type.support ? [] : [{
   type,
   id:"tower-power-" + towerSpriteTypes[index],
-  label:type.name + "の攻撃力",
-  effect:"+" + towerPowerBonusPercent + "% / Lv"
-}]);
+  stat:type.slow ? "鈍足時間" : type.knockback ? "ノックバック距離" :
+    type.sunder ? "破甲効果" : type.killGoldMultiplier ? "撃破ゴールドボーナス" : "攻撃力"
+}]).map(upgrade => ({
+  ...upgrade,
+  label:upgrade.type.name + "の" + upgrade.stat,
+  effect:"+" + towerUpgradeBonusPercent + "% / Lv"
+}));
 const upgrades = [
   {id:"power", label:"基礎攻撃力", effect:"+" + powerBonusPercent + "% / Lv"},
   {id:"armor", label:"基地耐久", effect:"+2 / Lv"},
@@ -104,12 +109,13 @@ const progress = {...initialProgress};
 let storageAvailable = true;
 let attackMultiplier;
 const towerAttackMultipliers = new Map();
+const towerEffectMultipliers = new Map();
 try {
   const saved = JSON.parse(localStorage.getItem(saveKey));
   for (const key of Object.keys(progress)) {
     if (Number.isSafeInteger(saved?.[key]) && saved[key] >= 0) progress[key] = saved[key];
   }
-  progress.crystalRemainder %= 5;
+  progress.crystalRemainder %= killsPerCrystal;
 } catch (error) {
   storageAvailable = error instanceof SyntaxError;
 }
@@ -193,7 +199,14 @@ let cannonballs = [];
 let maxLife;
 let defenseIncomeTime;
 
-function note(message) { get("status").textContent = message; }
+function note(message) {
+  get("status").textContent = message;
+  const history = get("message-history");
+  const entry = document.createElement("li");
+  entry.textContent = message;
+  history.prepend(entry);
+  if (history.children.length > 20) history.lastElementChild.remove();
+}
 
 const damageRanking = get("damage-ranking");
 const purchaseRanking = get("purchase-ranking");
@@ -277,17 +290,18 @@ function renderTowerRanking(list, stats, suffix = "") {
   list.parentElement.hidden = ranked.length === 0;
 }
 
-function dealDamage(enemy, type, damage, hitsGuard = true) {
+function dealDamage(enemy, type, damage, hitsGuard = true, metalDamage = 1) {
   if (enemy.recovery) return false;
   if (hitsGuard && enemy.guard > 0) {
     setEnemyGuard(enemy, enemy.guard - 1);
     return false;
   }
   if (enemy.sunder) damage *= 1 + enemy.sunder.percent / 100;
+  else if (enemy.metal) damage = metalDamage;
   const stats = damageByType.get(type);
   stats.total += Math.min(enemy.hp, damage);
   if (enemy.hp > 0 && damage >= enemy.hp && type.killGoldMultiplier) {
-    enemy.reward *= type.killGoldMultiplier;
+    enemy.reward = Math.round(enemy.reward * killGoldMultiplier(type));
     dropBonusCoins(enemy);
   }
   enemy.hp -= damage;
@@ -322,6 +336,18 @@ function towerDamageMultiplier(tower, support = receivingSupport(tower)) {
   return attackMultiplier * towerAttackMultipliers.get(tower.type) * growth ** (tower.level - 1) * (1 + support / 100);
 }
 
+function slowDuration(type, levelsGained) {
+  return (type.slow.duration + type.slow.durationPerLevel * levelsGained) * towerEffectMultipliers.get(type);
+}
+
+function sunderPercent(type, levelsGained) {
+  return (type.sunder.percent + type.sunder.percentPerLevel * levelsGained) * towerEffectMultipliers.get(type);
+}
+
+function killGoldMultiplier(type) {
+  return 1 + (type.killGoldMultiplier - 1) * towerEffectMultipliers.get(type);
+}
+
 function towerTooltip(tower, support) {
   const {type, level} = tower;
   const name = type.name + " Lv." + level;
@@ -339,19 +365,23 @@ function towerTooltip(tower, support) {
   ];
   if (support) lines.push("支援塔による攻撃力 +" + support + "%");
   if (type.slow) {
-    const {percent, percentPerLevel, duration, durationPerLevel} = type.slow;
+    const {percent, percentPerLevel} = type.slow;
     lines.push("減速 " + format(percent + percentPerLevel * levelsGained) + "%・" +
-      format(duration + durationPerLevel * levelsGained) + "秒");
+      format(slowDuration(type, levelsGained)) + "秒");
   }
   if (type.chainRange) lines.push("最大3体に連鎖（次の敵まで" + format(type.chainRange) + "マス・連鎖ごとに威力60%）");
   if (type.blast) lines.push("爆風 " + format(type.blast.range) + "マス以内の最大" + type.blast.additionalTargets +
     "体に" + format(type.damage * damageMultiplier * type.blast.damageRatio) + "ダメージ");
   if (type.poison) lines.push("毒 毎秒" + format(type.poison.damagePerSecond * damageMultiplier) +
     "ダメージ・" + format(type.poison.duration) + "秒間回復阻害");
-  if (type.knockback) lines.push("敵を押し戻し、" + format(type.knockback.stopDuration) + "秒停止（ボスは押し戻しのみ）");
-  if (type.sunder) lines.push("被ダメージ +" + format(type.sunder.percent + type.sunder.percentPerLevel * levelsGained) +
+  if (type.knockback) {
+    lines.push("押し戻し " + format(knockbackDistance(type, "normal")) + "マス（重装 " +
+      format(knockbackDistance(type, "heavy")) + "・ボス " + format(knockbackDistance(type, "boss")) + "マス）",
+      format(type.knockback.stopDuration) + "秒停止（ボスを除く）");
+  }
+  if (type.sunder) lines.push("被ダメージ +" + format(sunderPercent(type, levelsGained)) +
     "%・" + format(type.sunder.duration) + "秒");
-  if (type.killGoldMultiplier) lines.push("とどめを刺すと、その敵の撃破ゴールドが" + type.killGoldMultiplier + "倍");
+  if (type.killGoldMultiplier) lines.push("とどめを刺すと、その敵の撃破ゴールドが約" + format(killGoldMultiplier(type)) + "倍（整数に丸める）");
   return lines.join("\n");
 }
 
@@ -484,7 +514,6 @@ function recordWaveClear() {
   const key = bestWaveKey();
   const records = debugBestWaves ?? progress;
   records[key] = wave;
-  if (!isDebugMode()) saveProgress();
   if (key !== "bestWave") return [];
   return types.filter(({unlockWave}) => unlockWave > previousBest && unlockWave <= wave);
 }
@@ -647,7 +676,10 @@ function reset() {
   life = maxLife;
   attackMultiplier = 1 + progress.power * powerBonusPercent / 100;
   for (const {type, id} of towerUpgrades) {
-    towerAttackMultipliers.set(type, 1 + progress[id] * towerPowerBonusPercent / 100);
+    const multiplier = 1 + progress[id] * towerUpgradeBonusPercent / 100;
+    const upgradesAttack = !type.slow && !type.knockback && !type.sunder && !type.killGoldMultiplier;
+    towerAttackMultipliers.set(type, upgradesAttack ? multiplier : 1);
+    towerEffectMultipliers.set(type, upgradesAttack ? 1 : multiplier);
   }
   wave = 0;
   selected = 0;
@@ -675,6 +707,18 @@ function startWave() {
   note("第" + wave + "ウェーブの敵が接近中。");
 }
 start.onclick = startWave;
+
+function scheduleNextWave(message = "") {
+  note(message + "2秒後に次のウェーブを開始します。");
+  nextWaveTimer = setTimeout(startWave, 2000);
+}
+
+unlockDialog.addEventListener("close", () => {
+  if (autoWave && phase === "ready" && wave > 0 && nextWaveTimer === undefined) {
+    scheduleNextWave();
+  }
+});
+
 autoWaveButton.onclick = () => {
   autoWave = !autoWave;
   autoWaveButton.setAttribute("aria-pressed", autoWave);
@@ -719,22 +763,25 @@ function spawn(healer, splitFrom, splitProgress = 0) {
   const specialSlot = scheduled && wave >= 10 && remaining === 5;
   const splitter = !ravine && specialSlot;
   const resonator = ravine && specialSlot;
-  const treasure = !ravine && scheduled && wave >= 15 && remaining === 7 && Math.random() < .03;
+  const metal = ravine && scheduled && wave >= 20 && remaining === 11;
+  const treasure = scheduled && wave >= 15 && remaining === 7 && Math.random() < .03;
+  const usesRavineSprite = ravine && !treasure;
   const baseHp = 45 + 11.6 * (wave - 1) + Math.max(0, wave - 10) ** 1.65;
-  const hp = splitFrom ? splitFrom.maxHp * .25 :
+  const hp = metal ? 100 : splitFrom ? splitFrom.maxHp * .25 :
     baseHp * (boss ? 6 : heavy ? 2.2 : fast ? .72 : 1) * (courses[currentCourse].hpMultiplier ?? 1);
   const el = document.createElement("div");
   const variant = boss ? "boss" : heavy ? "heavy" : healer ? "healer" : fast ? "fast" : (splitter || splitFrom) ? "slime" : treasure ? "treasure" : "normal";
   el.className = "actor " + (splitFrom ? "slime-mini" : variant);
-  if (ravine) el.classList.add("ravine-enemy");
+  if (metal) el.classList.add("metal");
+  if (usesRavineSprite) el.classList.add("ravine-enemy");
   const sprite = document.createElement("img");
   sprite.className = "enemy-sprite";
-  const spriteVariant = ravine ? "ravine-" + (resonator ? "resonator" : variant) : variant;
+  const spriteVariant = usesRavineSprite ? "ravine-" + (metal ? "metal" : resonator ? "resonator" : variant) : variant;
   sprite.src = "enemies/" + spriteVariant + "-idle.png";
   sprite.alt = "";
   const body = document.createElement("div");
   body.className = "enemy-body";
-  if (!ravine) body.style.setProperty("--walk-sheet", 'url("enemies/' + variant + '-walk.png")');
+  if (!usesRavineSprite) body.style.setProperty("--walk-sheet", 'url("enemies/' + variant + '-walk.png")');
   body.append(sprite);
   if (healer) {
     const castSprite = document.createElement("img");
@@ -748,7 +795,7 @@ function spawn(healer, splitFrom, splitProgress = 0) {
   effects.append(el);
   const [x, y] = path[0];
   const enemy = {
-    el, boss, heavy, splitter, treasure, resonator, hp, maxHp:hp,
+    el, boss, heavy, splitter, treasure, resonator, metal, hp, maxHp:hp,
     acceleratesWhenHurt:ravine && fast,
     speed:boss ? .72 : (heavy || healer) ? .85 : fast ? 2.45 : treasure ? 2.1 : splitFrom ? 1.7 : 1.48,
     slow:0, progress:splitProgress, x, y,
@@ -762,6 +809,14 @@ function spawn(healer, splitFrom, splitProgress = 0) {
     el.style.setProperty("--hp", "100%");
   }
   if (boss) note("第" + wave + "ウェーブの" + (ravine ? "巨晶核" : "ボス") + "が出現しました。");
+  if (metal) {
+    const hpBadge = document.createElement("span");
+    hpBadge.className = "metal-hp";
+    hpBadge.textContent = hp;
+    el.append(hpBadge);
+    enemy.hpBadge = hpBadge;
+    note("メタル敵が出現しました。破甲が効いている間は通常どおりダメージが通ります。");
+  }
   if (treasure) {
     showSparklePulse(x, y, "treasure-flash");
     note("宝運びが出現しました。倒すと" + treasureReward + " Gを獲得できます。");
@@ -903,7 +958,7 @@ function updateCannonballs(dt) {
     el.className = "cannon-impact";
     positionEffect(el, target.x, target.y);
     shots.push({el, time:.15});
-    if (dealDamage(target, type, damage) && target.hp > 0) pushEnemy(target, type.knockback);
+    if (dealDamage(target, type, damage) && target.hp > 0) pushEnemy(target, type);
     return false;
   });
 }
@@ -964,9 +1019,14 @@ function positionEnemy(enemy) {
   enemy.el.classList.toggle("chilled", enemy.slow > 0 && walking);
 }
 
-function pushEnemy(enemy, knockback) {
+function knockbackDistance(type, enemyClass) {
+  return type.knockback[enemyClass] * towerEffectMultipliers.get(type);
+}
+
+function pushEnemy(enemy, type) {
   if (enemy.knockbackLockout > 0 || enemy.casting) return;
-  const distance = enemy.boss ? knockback.boss : enemy.heavy ? knockback.heavy : knockback.normal;
+  const {knockback} = type;
+  const distance = knockbackDistance(type, enemy.boss ? "boss" : enemy.heavy ? "heavy" : "normal");
   enemy.progress = Math.max(0, enemy.progress - distance);
   enemy.baseAttackTime = undefined;
   enemy.stoppedFor = enemy.boss ? 0 : knockback.stopDuration;
@@ -1008,7 +1068,8 @@ function update(dt) {
     if (enemy.poison) {
       const poison = enemy.poison;
       const elapsed = Math.min(dt, poison.remaining);
-      dealDamage(enemy, poison.type, poison.damagePerSecond * elapsed, false);
+      // 毒は経過時間で処理するため、メタル敵には1秒あたり1ダメージ。
+      dealDamage(enemy, poison.type, poison.damagePerSecond * elapsed, false, elapsed);
       poison.remaining -= elapsed;
       if (poison.remaining <= 0) {
         enemy.poison = undefined;
@@ -1091,7 +1152,7 @@ function update(dt) {
       const slowPercent = type.slow.percent + type.slow.percentPerLevel * levelsGained;
       if (target.slow <= 0 || slowPercent >= target.slowPercent) {
         target.slowPercent = slowPercent;
-        target.slow = type.slow.duration + type.slow.durationPerLevel * levelsGained;
+        target.slow = slowDuration(type, levelsGained);
         target.el.classList.add("chilled");
       }
     }
@@ -1103,7 +1164,7 @@ function update(dt) {
       }
     }
     if (type.sunder && target.hp > 0) {
-      const percent = type.sunder.percent + type.sunder.percentPerLevel * levelsGained;
+      const percent = sunderPercent(type, levelsGained);
       if (!target.sunder || percent >= target.sunder.percent) {
         target.sunder = {percent, remaining:type.sunder.duration};
         target.el.classList.add("sundered");
@@ -1127,6 +1188,7 @@ function update(dt) {
         changed = true;
       }
       enemy.el.style.setProperty("--hp", (enemy.hp / enemy.maxHp * 100) + "%");
+      if (enemy.hpBadge) enemy.hpBadge.textContent = Math.ceil(enemy.hp);
       return true;
     }
     gold += enemy.reward;
@@ -1154,10 +1216,10 @@ function update(dt) {
   }
   if (kills) {
     const credit = progress.crystalRemainder + kills;
-    progress.crystals += Math.floor(credit / 5);
-    progress.crystalRemainder = credit % 5;
-    saveProgress();
+    progress.crystals += Math.floor(credit / killsPerCrystal);
+    progress.crystalRemainder = credit % killsPerCrystal;
   }
+  const cleared = life > 0 && !remaining && !enemies.length;
   if (life === 0) {
     selectMergeSource(null);
     gold = startingGold;
@@ -1169,27 +1231,28 @@ function update(dt) {
     get("defeat-best").textContent = getBestWave() || "—";
     defeat.showModal();
     changed = true;
-  } else if (!remaining && !enemies.length) {
+  } else if (cleared) {
     phase = "ready";
     const recovered = life < maxLife;
     life = Math.min(maxLife, life + 1);
     gold += waveReward;
+    const crystalReward = Math.max(1, Math.floor(wave / 2));
+    progress.crystals += crystalReward;
     const unlocked = recordWaveClear();
-    if (unlocked.length > 0 && autoWave) autoWaveButton.onclick();
-    const rewardMessage = "ウェーブ突破。防衛報酬 " + waveReward + " G を獲得しました。" +
+    const rewardMessage = "ウェーブ突破。防衛報酬 " + waveReward + " G と " + crystalReward + " C を獲得しました。" +
       (recovered ? " 基地HPが1回復しました。" : "");
-    if (autoWave) {
-      note(rewardMessage + " 2秒後に次のウェーブを開始します。");
-      nextWaveTimer = setTimeout(startWave, 2000);
+    if (unlocked.length > 0) {
+      note(rewardMessage);
+      get("tower-unlock-description").textContent = unlocked.map(type => type.name).join("、") + "を建設できるようになりました。";
+      unlockDialog.showModal();
+    } else if (autoWave) {
+      scheduleNextWave(rewardMessage + " ");
     } else {
       note(rewardMessage);
     }
-    if (unlocked.length > 0) {
-      get("tower-unlock-description").textContent = unlocked.map(type => type.name).join("、") + "を建設できるようになりました。";
-      unlockDialog.showModal();
-    }
     changed = true;
   }
+  if (kills || cleared) saveProgress();
   if (changed) refresh();
 }
 
