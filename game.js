@@ -108,20 +108,30 @@ const initialProgress = {crystals:0, crystalRemainder:0, bestWave:0, bestWaveRav
 for (const {id} of upgrades) initialProgress[id] = 0;
 const progress = {...initialProgress};
 let storageAvailable = true;
+let cloudAccount = null;
 let attackMultiplier;
 const towerAttackMultipliers = new Map();
 const towerEffectMultipliers = new Map();
-try {
-  const saved = JSON.parse(localStorage.getItem(saveKey));
-  for (const key of Object.keys(progress)) {
-    if (Number.isSafeInteger(saved?.[key]) && saved[key] >= 0) progress[key] = saved[key];
+function loadProgress(saved) {
+  for (const key of Object.keys(initialProgress)) {
+    progress[key] = Number.isSafeInteger(saved?.[key]) && saved[key] >= 0 ? saved[key] : initialProgress[key];
   }
   progress.crystalRemainder %= killsPerCrystal;
-} catch (error) {
-  storageAvailable = error instanceof SyntaxError;
 }
 
+function loadLocalProgress() {
+  try {
+    loadProgress(JSON.parse(localStorage.getItem(saveKey)));
+    storageAvailable = true;
+  } catch (error) {
+    loadProgress(null);
+    storageAvailable = error instanceof SyntaxError;
+  }
+}
+loadLocalProgress();
+
 function saveProgress() {
+  if (cloudAccount) return;
   try {
     localStorage.setItem(saveKey, JSON.stringify(progress));
     storageAvailable = true;
@@ -818,7 +828,9 @@ function refresh() {
     original.textContent = balances[index];
     value.textContent = balances[index];
   }
-  get("save-warning").hidden = storageAvailable;
+  get("save-warning").hidden = Boolean(cloudAccount) || storageAvailable;
+  get("reset-all").disabled = Boolean(cloudAccount);
+  get("debug-open").disabled = Boolean(cloudAccount);
   for (const {id, label, effect, type} of upgrades) {
     const button = get(id);
     const cost = permanentCost(progress[id]);
@@ -942,6 +954,7 @@ const debugConfirm = get("debug-confirm");
 get("debug-open").onclick = () => debugConfirm.showModal();
 get("open-manual").onclick = () => get("game-manual").showModal();
 get("debug-enable").onclick = () => {
+  if (cloudAccount) return;
   debugBestWaves = {bestWave:50, bestWaveRavine:50};
   debugConfirm.close();
   refresh();
@@ -964,6 +977,7 @@ get("reset-upgrades").onclick = () => {
   note("永続強化をリセットし、クリスタルを" + refund + "個返却しました。");
 };
 get("reset-all").onclick = () => {
+  if (cloudAccount) return;
   if (!window.confirm("最高ウェーブ、クリスタル、永続強化をすべて消去します。元に戻せません。初期化しますか？")) return;
   try {
     localStorage.removeItem(saveKey);
@@ -976,6 +990,200 @@ get("reset-all").onclick = () => {
   if (autoWave) autoWaveButton.onclick();
   reset();
   note("全データを初期化しました。");
+};
+
+const accountDialog = get("account-dialog");
+const accountForm = get("account-form");
+const accountMessage = get("account-message");
+const cloudStatus = get("cloud-status");
+let accountBusy = false;
+let accountOpened = false;
+let cloudSaving = false;
+let cloudIssue = "";
+let pendingCloudSave = null;
+const accountErrors = {
+  invalid_credentials:"入力欄の条件を確認してください。",
+  login_failed:"ユーザー名またはパスワードが違います。",
+  username_taken:"このユーザー名はすでに登録されています。",
+  rate_limited:"試行が多すぎます。少し待ってから再試行してください。",
+  save_conflict:"別の端末に新しいセーブがあります。クラウドの進行を読み込んでください。",
+  session_expired:"ログインの有効期限が切れました。同じアカウントでログインしてください。",
+  invalid_save:"進行データを保存できませんでした。"
+};
+
+async function accountRequest(method, body) {
+  const response = await fetch("/api/account", {
+    method,
+    headers:body ? {"Content-Type":"application/json"} : undefined,
+    body:body ? JSON.stringify(body) : undefined,
+    cache:"no-store"
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+function updateAccountControls() {
+  get("open-account").textContent = cloudAccount ? "アカウント" : "ログイン";
+  accountForm.hidden = Boolean(cloudAccount) && cloudIssue !== "session_expired";
+  get("account-signed-in").hidden = !cloudAccount;
+  get("account-username").textContent = cloudAccount?.username ?? "";
+  get("cloud-retry").hidden = !pendingCloudSave || Boolean(cloudIssue && cloudIssue !== "network");
+  get("cloud-retry").disabled = cloudSaving || accountBusy;
+  get("cloud-reload").hidden = cloudIssue !== "save_conflict";
+  get("cloud-reload").disabled = accountBusy;
+  get("account-logout").disabled = cloudSaving || accountBusy;
+  for (const button of accountForm.querySelectorAll("button")) {
+    button.disabled = accountBusy || (button.value === "register" && Boolean(cloudAccount));
+  }
+}
+
+function showCloudStatus(message) {
+  cloudStatus.hidden = !message;
+  cloudStatus.textContent = message;
+}
+
+function setCloudAccount(data, importedProgress) {
+  cloudAccount = data?.username ? {username:data.username, version:data.version} : null;
+  pendingCloudSave = null;
+  cloudIssue = "";
+  debugBestWaves = null;
+  if (cloudAccount) loadProgress(data.progress ?? importedProgress);
+  else loadLocalProgress();
+  reset();
+  updateAccountControls();
+  showCloudStatus(cloudAccount ? cloudAccount.username + "でログイン中。敗北時にクラウド保存します。" : "");
+}
+
+async function restoreCloudSession() {
+  if (location.protocol === "file:") return;
+  try {
+    const data = await accountRequest("GET");
+    if (data.username && !accountOpened && !cloudAccount && wave === 0 && !towers.length) setCloudAccount(data);
+  } catch {
+    // Guest play remains available when the connection is unavailable.
+  }
+}
+
+function queueCloudSave() {
+  if (!cloudAccount) return;
+  pendingCloudSave = {...progress};
+  if (cloudIssue !== "save_conflict" && cloudIssue !== "session_expired") void sendCloudSave();
+}
+
+async function sendCloudSave() {
+  if (!cloudAccount || cloudSaving || accountBusy || !pendingCloudSave) return;
+  cloudSaving = true;
+  cloudIssue = "";
+  updateAccountControls();
+  showCloudStatus("クラウドに保存中…");
+  try {
+    while (pendingCloudSave) {
+      const snapshot = pendingCloudSave;
+      const result = await accountRequest("PUT", {
+        username:cloudAccount.username, version:cloudAccount.version, progress:snapshot
+      });
+      cloudAccount.version = result.version;
+      if (pendingCloudSave === snapshot) pendingCloudSave = null;
+    }
+    accountMessage.textContent = "";
+    showCloudStatus("クラウドに保存しました。");
+  } catch (error) {
+    cloudIssue = ["save_conflict", "session_expired", "invalid_save"].includes(error.message) ? error.message : "network";
+    const message = accountErrors[cloudIssue] ?? "クラウドに保存できませんでした。アカウント画面から再試行できます。";
+    accountMessage.textContent = message;
+    showCloudStatus(message);
+  } finally {
+    cloudSaving = false;
+    updateAccountControls();
+  }
+}
+
+get("open-account").onclick = () => {
+  accountOpened = true;
+  updateAccountControls();
+  accountDialog.showModal();
+};
+get("cloud-retry").onclick = sendCloudSave;
+
+accountForm.onsubmit = async event => {
+  event.preventDefault();
+  if (accountBusy || cloudSaving) return;
+  const action = event.submitter?.value ?? "login";
+  const fields = new FormData(accountForm);
+  const username = fields.get("username");
+  if (cloudAccount && username.toLowerCase() !== cloudAccount.username.toLowerCase()) {
+    accountMessage.textContent = "保存を再開するには同じアカウントでログインしてください。";
+    return;
+  }
+  if (!cloudAccount && (wave > 0 || towers.length) && !window.confirm("ログインすると現在の挑戦は終了します。続けますか？")) return;
+  const localProgress = action === "register" ? {...progress} : null;
+  accountBusy = true;
+  accountMessage.textContent = "接続中…";
+  updateAccountControls();
+  try {
+    const data = await accountRequest("POST", {action, username, password:fields.get("password")});
+    if (cloudAccount && cloudIssue === "session_expired") {
+      cloudIssue = data.version === cloudAccount.version ? "" : "save_conflict";
+      if (cloudIssue) {
+        accountMessage.textContent = accountErrors[cloudIssue];
+        showCloudStatus(accountErrors[cloudIssue]);
+      } else {
+        accountMessage.textContent = "";
+        accountDialog.close();
+      }
+    } else {
+      setCloudAccount(data, localProgress);
+      accountMessage.textContent = "";
+      accountDialog.close();
+    }
+  } catch (error) {
+    accountMessage.textContent = accountErrors[error.message] ?? "ログインサービスに接続できませんでした。";
+  } finally {
+    accountForm.elements.password.value = "";
+    accountBusy = false;
+    updateAccountControls();
+    if (!cloudIssue && pendingCloudSave) void sendCloudSave();
+  }
+};
+
+get("cloud-reload").onclick = async () => {
+  if (accountBusy || cloudSaving ||
+      !window.confirm("クラウドの進行を読み込みます。この端末でまだ保存していない進行と現在の挑戦は失われます。")) return;
+  accountBusy = true;
+  updateAccountControls();
+  try {
+    const data = await accountRequest("GET");
+    if (data.username !== cloudAccount.username) throw new Error("session_expired");
+    setCloudAccount(data);
+    accountMessage.textContent = "";
+    accountDialog.close();
+  } catch (error) {
+    if (error.message === "session_expired") cloudIssue = "session_expired";
+    accountMessage.textContent = accountErrors[error.message] ?? "クラウドの進行を読み込めませんでした。";
+  } finally {
+    accountBusy = false;
+    updateAccountControls();
+  }
+};
+
+get("account-logout").onclick = async () => {
+  if (accountBusy || cloudSaving ||
+      !window.confirm("ログアウトしますか？ 敗北時の保存以降に変更した進行は反映されません。")) return;
+  accountBusy = true;
+  updateAccountControls();
+  try {
+    await accountRequest("DELETE");
+    setCloudAccount(null);
+    accountForm.reset();
+    accountMessage.textContent = "";
+    accountDialog.close();
+  } catch {
+    accountMessage.textContent = "ログアウトできませんでした。接続を確認して再試行してください。";
+  } finally {
+    accountBusy = false;
+    updateAccountControls();
+  }
 };
 
 function spawn(healer, splitFrom, splitProgress = 0) {
@@ -1588,6 +1796,7 @@ function update(dt) {
     get("defeat-wave").textContent = wave;
     get("defeat-best").textContent = getBestWave() || "—";
     defeat.showModal();
+    queueCloudSave();
     changed = true;
   } else if (cleared) {
     phase = "ready";
@@ -1618,6 +1827,7 @@ function update(dt) {
 }
 
 loadCourse(currentCourse);
+restoreCloudSession();
 let previous;
 function frame(now) {
   if (previous !== undefined) {

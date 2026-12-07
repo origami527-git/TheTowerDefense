@@ -4,7 +4,7 @@ body { margin:0; background:radial-gradient(ellipse at top left,#233a31,transpar
 main { max-width:1200px; margin:auto; padding:clamp(16px,4vw,54px); }
 header,.legend { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 .header-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
-#open-manual { min-height:34px; padding:5px 9px; font-size:.875rem; }
+#open-manual,#open-account { min-height:34px; padding:5px 9px; font-size:.875rem; }
 h1 { margin:0 0 18px; font-size:clamp(2rem,5vw,3.2rem); letter-spacing:.08em; }
 #debug-open { padding:0; border:0; background:transparent; letter-spacing:inherit; }
 .eyebrow { color:#9ae4b4; font-weight:700; letter-spacing:.22em; font-size:.8rem; margin:0 0 8px; }
@@ -355,7 +355,7 @@ h2 { font-size:1rem; margin:0 0 12px; }
 .ranking-gauge span { display:block; height:100%; border-radius:inherit; }
 #start { width:100%; background:#a8e9b2; color:#13291b; font-weight:bold; }
 #start:disabled { opacity:.5; cursor:default; }
-#defeat,#debug-confirm,#tower-unlock,#wave-rewards,#game-manual {
+#defeat,#debug-confirm,#tower-unlock,#wave-rewards,#game-manual,#account-dialog {
   width:min(360px, calc(100% - 32px));
   padding:24px;
   border:1px solid #557366;
@@ -363,7 +363,10 @@ h2 { font-size:1rem; margin:0 0 12px; }
   background:#182620;
   color:inherit;
 }
-#defeat::backdrop,#debug-confirm::backdrop,#tower-unlock::backdrop,#wave-rewards::backdrop,#game-manual::backdrop { background:#0b1512c9; }
+#defeat::backdrop,#debug-confirm::backdrop,#tower-unlock::backdrop,#wave-rewards::backdrop,#game-manual::backdrop,#account-dialog::backdrop { background:#0b1512c9; }
+#account-form label { display:grid; gap:4px; margin-top:10px; }
+#account-form input { width:100%; padding:6px; font:inherit; }
+.account-actions { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
 #game-manual { width:min(540px, calc(100% - 32px)); max-height:calc(100dvh - 32px); overflow-y:auto; }
 #game-manual h3 { margin:14px 0 4px; }
 #game-manual p { margin:0; line-height:1.6; }
