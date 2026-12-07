@@ -6,12 +6,18 @@
 <title>翠の砦</title>
 <link rel="stylesheet" href="style.css">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4895972200008578"
-     crossorigin="anonymous"></script>
+  crossorigin="anonymous"></script>
 <script src="game.js" defer></script>
 </head>
 <body>
 <main>
-<header><div><p class="eyebrow">TOWER DEFENSE</p><h1><button id="debug-open" type="button" aria-haspopup="dialog">翠の砦</button></h1></div><button id="reset" class="quiet">リセット</button></header>
+<header>
+<div><p class="eyebrow">TOWER DEFENSE</p><h1><button id="debug-open" type="button" aria-haspopup="dialog">翠の砦</button></h1></div>
+<div class="header-actions">
+<button id="open-manual" class="quiet" type="button" aria-haspopup="dialog">遊び方</button>
+<button id="reset" class="quiet" type="button">リセット</button>
+</div>
+</header>
 <section class="stats" aria-label="戦況">
 <div class="resource-stat"><span>ゴールド</span><strong id="gold"></strong><img src="gold.png" width="32" height="32" alt=""></div>
 <div class="resource-stat"><span>クリスタル</span><strong id="crystals"></strong><img src="crystal.png" width="32" height="32" alt=""></div>
@@ -57,10 +63,6 @@
 <section class="construction">
 <h2>タワー建設</h2>
 <div id="shop"></div>
-<details class="construction-help">
-<summary>タワーの合成方法</summary>
-<p class="hint">同じ種類・同じLvのタワーを重ねるか、順に選ぶと合成できます。最大Lv.10。</p>
-</details>
 </section>
 <section class="upgrade-section" aria-labelledby="upgrade-title">
 <div class="upgrade-heading">
@@ -72,6 +74,7 @@
 <p class="hint">敵を累計10体倒すごとに1クリスタル獲得。ウェーブ突破時はウェーブ番号の10分の1のクリスタルを獲得します（端数切り捨て、最低1個）。強化は次の挑戦から有効です。</p>
 <button class="pick" id="power"></button>
 <button class="pick" id="armor"></button>
+<button class="pick" id="starting-funds" type="button"></button>
 </details>
 <details class="progression">
 <summary>タワー強化</summary>
@@ -92,6 +95,20 @@
 </aside>
 </div>
 </main>
+<dialog id="game-manual" aria-labelledby="game-manual-title">
+  <h2 id="game-manual-title">遊び方</h2>
+  <h3>基地を守る</h3>
+  <p>敵は入口から道を進み、基地に着くと攻撃します。基地耐久が0になるまで、できるだけ多くのウェーブを突破しましょう。</p>
+  <h3>建設と合成</h3>
+  <p>「タワー建設」で塔を選び、道以外の空きマスを押すと、ゴールドを使って建設できます。同じ種類・同じレベルの塔を順に選ぶか、ドラッグで重ねると合成できます。最大Lv.10です。</p>
+  <h3>ウェーブの進め方</h3>
+  <p>配置ができたら「ウェーブ開始」を押します。「自動で次へ」をオンにすると、突破後に次のウェーブが自動で始まります。突破するとゴールドとクリスタルを獲得し、基地耐久が1回復します。</p>
+  <h3>5ウェーブごとの報酬</h3>
+  <p>「報酬を選ぶ」から3つの候補のうち1つを選べます。選択は同じ挑戦中なら後回しにでき、選んだ効果は次のウェーブから有効になります。獲得済みの効果は「選択した報酬」で確認できます。</p>
+  <h3>クリスタルと永続強化</h3>
+  <p>敵を累計10体倒すごとに1個、ウェーブ突破時にはウェーブ番号の10分の1（切り捨て、最低1個）のクリスタルを獲得します。永続強化は次の挑戦から有効です。「永続強化をリセット」で支払ったクリスタルを返却できます。</p>
+  <form method="dialog"><button class="quiet" type="submit" autofocus>閉じる</button></form>
+</dialog>
 <dialog id="wave-rewards" aria-labelledby="wave-rewards-title">
   <h2 id="wave-rewards-title">ウェーブ突破報酬</h2>
   <p class="hint">選んだ効果は次のウェーブ開始時に反映されます。</p>
