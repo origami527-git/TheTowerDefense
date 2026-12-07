@@ -36,12 +36,18 @@
 <button id="start" type="button">ウェーブ開始</button>
 <button id="fast-forward" class="quiet" type="button" aria-pressed="false" aria-describedby="speed-limit">早送り <span>1×</span></button>
 <button id="auto-wave" type="button" aria-pressed="false">自動で次へ <span aria-hidden="true">オフ</span></button>
+<button id="open-wave-rewards" class="quiet" type="button" aria-haspopup="dialog" hidden>報酬を選ぶ</button>
 </div>
+<p id="wave-reward-status" class="hint" role="status" hidden></p>
 <p id="speed-limit" class="hint" hidden></p>
 <p id="status" role="status"></p>
 <details class="message-history">
 <summary>メッセージ履歴</summary>
 <ul id="message-history"></ul>
+</details>
+<details id="selected-rewards" class="message-history" hidden>
+<summary>選択した報酬</summary>
+<ul id="selected-reward-list"></ul>
 </details>
 </section>
 <aside>
@@ -61,7 +67,7 @@
 </div>
 <details class="progression">
 <summary>基本強化</summary>
-<p class="hint">敵を累計10体倒すごとに1クリスタル獲得。ウェーブ突破時はウェーブ番号の半分のクリスタルを獲得します（端数切り捨て、最低1個）。強化は次の挑戦から有効です。</p>
+<p class="hint">敵を累計10体倒すごとに1クリスタル獲得。ウェーブ突破時はウェーブ番号の10分の1のクリスタルを獲得します（端数切り捨て、最低1個）。強化は次の挑戦から有効です。</p>
 <button class="pick" id="power"></button>
 <button class="pick" id="armor"></button>
 </details>
@@ -69,6 +75,7 @@
 <summary>タワー強化</summary>
 <div id="tower-upgrades"></div>
 </details>
+<button id="reset-upgrades" class="quiet" type="button">永続強化をリセット</button>
 </section>
 <p class="hint" id="save-warning" hidden>ブラウザに保存できません。進行はページを閉じるまで保持されます。</p>
 </div>
@@ -83,6 +90,14 @@
 </aside>
 </div>
 </main>
+<dialog id="wave-rewards" aria-labelledby="wave-rewards-title">
+  <h2 id="wave-rewards-title">ウェーブ突破報酬</h2>
+  <p class="hint">選んだ効果は次のウェーブ開始時に反映されます。</p>
+  <label for="reward-wave">報酬を獲得したウェーブ</label>
+  <select id="reward-wave"></select>
+  <div id="reward-options"></div>
+  <form method="dialog"><button class="quiet">あとで選ぶ</button></form>
+</dialog>
 <dialog id="tower-unlock" aria-labelledby="tower-unlock-title" aria-describedby="tower-unlock-description">
   <h2 id="tower-unlock-title">タワー解放</h2>
   <p id="tower-unlock-description"></p>

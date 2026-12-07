@@ -103,7 +103,7 @@ const upgrades = [
   {id:"armor", label:"基地耐久", effect:"+2 / Lv"},
   ...towerUpgrades
 ];
-const initialProgress = {crystals:0, crystalRemainder:0, bestWave:0, bestWaveRavine:0};
+const initialProgress = {crystals:0, crystalRemainder:0, bestWave:0, bestWaveRavine:0, freeUpgradeCost:0};
 for (const {id} of upgrades) initialProgress[id] = 0;
 const progress = {...initialProgress};
 let storageAvailable = true;
@@ -198,6 +198,147 @@ let gold, life, wave, selected, phase, remaining, spawnIn, towers, enemies, shot
 let cannonballs = [];
 let maxLife;
 let defenseIncomeTime;
+const openWaveRewards = get("open-wave-rewards");
+const waveRewardsDialog = get("wave-rewards");
+const rewardWaveSelect = get("reward-wave");
+const rewardOptions = get("reward-options");
+const waveRewardStatus = get("wave-reward-status");
+const selectedRewards = get("selected-rewards");
+const selectedRewardList = get("selected-reward-list");
+const rewardHistory = [];
+const unclaimedRewards = new Map();
+const reservedRewards = new Set();
+const activeRewards = new Set();
+const pendingRewards = [];
+let waveAttackBonus = 0;
+const embers = new Map();
+const towerRewards = [
+  ["rapid", "追い撃ち", "同じ敵に5回連続で命中すると追加弾を1発撃つ", 0],
+  ["sniper", "貫通弾", "標的の奥にいる敵1体に半分のダメージを与える", 0],
+  ["slow", "氷の破片", "減速中の敵が倒れると周囲の敵を短時間減速させる", 1],
+  ["lightning", "蓄電", "次の連鎖先を短時間停止させる。連鎖できなかった攻撃で蓄電する", 0],
+  ["fire", "残り火", "着弾地点に残る火で通過する敵にダメージを与える", 0],
+  ["poison", "毒の伝染", "毒状態の敵が倒れると近くの敵1体に残り時間ごと毒が移る", 0],
+  ["knockback", "衝突", "押し戻した敵が後続にぶつかると後続の敵1体が短時間停止する", 1],
+  ["sunder", "装甲破砕", "破甲状態の敵に命中するとガードを追加で1枚削る", 1],
+  ["gold-mark", "賞金首", "印を付けた敵を別の塔が倒すと撃破ゴールドが50%増える（最低1 G）", 2],
+  ["relay", "中継", "隣接する攻撃塔のさらに1マス先に半分の支援効果が届く", 0]
+].map(([id, name, description, group], index) => ({id, name, description, group, type:types[index]}));
+const towerRewardByType = new Map(towerRewards.map(reward => [reward.type, reward]));
+const rewardGroups = [
+  [
+    {id:"attack", label:"この挑戦中、全攻撃塔のダメージ＋8%", unlockWave:5},
+    {id:"wave-attack", label:"次の1ウェーブだけ全攻撃塔のダメージ＋15%"}
+  ],
+  [
+    {id:"heal", label:"次のウェーブ開始時に基地HPを3回復"}
+  ],
+  [
+    {id:"clear-gold", label:"この挑戦中、ウェーブ突破報酬＋3ゴールド", unlockWave:10},
+    {id:"gold", label:"次のウェーブ開始時に30ゴールド獲得"}
+  ]
+].map((group, index) => [
+  ...towerRewards.filter(reward => reward.group === index).map(reward => ({
+    ...reward,
+    label:reward.type.name + "「" + reward.name + "」 — " + reward.description + "（この挑戦中）",
+    unlockWave:reward.type.unlockWave ?? 5
+  })),
+  ...group
+]);
+
+function refreshRewardButton() {
+  openWaveRewards.hidden = phase === "lost" || !unclaimedRewards.size;
+  openWaveRewards.textContent = "報酬を選ぶ（" + unclaimedRewards.size + "件）";
+}
+
+function renderSelectedRewards() {
+  selectedRewards.hidden = !rewardHistory.length;
+  selectedRewards.querySelector("summary").textContent = "選択した報酬（" + rewardHistory.length + "件）";
+  selectedRewardList.replaceChildren();
+  for (const {reward, earnedWave, effectiveWave} of rewardHistory) {
+    let status = "適用済み";
+    if (effectiveWave > wave) status = phase === "lost" ? "未適用" : "ウェーブ" + effectiveWave + "から有効";
+    else if (reward.unlockWave) status = phase === "lost" ? "終了" : "有効";
+    else if (reward.id === "wave-attack") status = effectiveWave === wave && phase === "running" ? "有効" : "終了";
+    const entry = document.createElement("li");
+    entry.textContent = "ウェーブ" + earnedWave + "報酬 · " + reward.label + "（" + status + "）";
+    selectedRewardList.append(entry);
+  }
+}
+
+function awardWaveReward() {
+  const placedTypes = new Set(towers.map(tower => tower.type));
+  const options = rewardGroups.map(group => {
+    const available = group.filter(reward => reward.unlockWave &&
+      wave >= reward.unlockWave && isTowerUnlocked(reward.type) && !reservedRewards.has(reward.id));
+    const placed = available.filter(reward => placedTypes.has(reward.type));
+    return placed[Math.floor(Math.random() * placed.length)] ??
+      available.find(reward => !reward.type) ??
+      available[0] ??
+      group.find(reward => !reward.unlockWave);
+  });
+  for (const reward of options) {
+    if (reward.unlockWave) reservedRewards.add(reward.id);
+  }
+  unclaimedRewards.set(wave, options);
+  if (waveRewardsDialog.open) rewardWaveSelect.add(new Option("ウェーブ" + wave, wave));
+}
+
+function renderWaveRewards() {
+  const selectedWave = Number(rewardWaveSelect.value);
+  rewardWaveSelect.replaceChildren();
+  for (const earnedWave of unclaimedRewards.keys()) {
+    rewardWaveSelect.add(new Option("ウェーブ" + earnedWave, earnedWave));
+  }
+  if (unclaimedRewards.has(selectedWave)) rewardWaveSelect.value = selectedWave;
+  renderRewardOptions();
+}
+
+function renderRewardOptions() {
+  const earnedWave = Number(rewardWaveSelect.value);
+  const options = unclaimedRewards.get(earnedWave);
+  rewardOptions.replaceChildren();
+  if (!options) return;
+  for (const reward of options) {
+    const button = document.createElement("button");
+    button.className = "pick";
+    button.type = "button";
+    button.textContent = reward.label;
+    button.onclick = () => {
+      if (phase === "lost" || unclaimedRewards.get(earnedWave) !== options) return;
+      unclaimedRewards.delete(earnedWave);
+      for (const other of options) {
+        if (other !== reward) reservedRewards.delete(other.id);
+      }
+      pendingRewards.push(reward.id);
+      rewardHistory.unshift({reward, earnedWave, effectiveWave:wave + 1});
+      renderSelectedRewards();
+      waveRewardsDialog.close();
+      refreshRewardButton();
+      waveRewardStatus.hidden = false;
+      waveRewardStatus.textContent = "選択した報酬 " + pendingRewards.length + "件はウェーブ" + (wave + 1) + "から有効です。";
+    };
+    rewardOptions.append(button);
+  }
+}
+
+openWaveRewards.onclick = () => {
+  renderWaveRewards();
+  waveRewardsDialog.showModal();
+};
+rewardWaveSelect.onchange = renderRewardOptions;
+
+function applyWaveRewards() {
+  waveAttackBonus = 0;
+  for (const id of pendingRewards) {
+    if (id === "gold") gold += 30;
+    else if (id === "heal") life = Math.min(maxLife, life + 3);
+    else if (id === "wave-attack") waveAttackBonus += 15;
+    else activeRewards.add(id);
+  }
+  pendingRewards.length = 0;
+  waveRewardStatus.hidden = true;
+}
 
 function note(message) {
   get("status").textContent = message;
@@ -290,19 +431,23 @@ function renderTowerRanking(list, stats, suffix = "") {
   list.parentElement.hidden = ranked.length === 0;
 }
 
-function dealDamage(enemy, type, damage, hitsGuard = true, metalDamage = 1) {
+function dealDamage(enemy, type, damage, hitsGuard = true, metalDamage = 1, attacker) {
   if (enemy.recovery) return false;
   if (hitsGuard && enemy.guard > 0) {
-    setEnemyGuard(enemy, enemy.guard - 1);
+    const guardDamage = type.sunder && enemy.sunder && activeRewards.has("sunder") ? 2 : 1;
+    setEnemyGuard(enemy, Math.max(0, enemy.guard - guardDamage));
     return false;
   }
   if (enemy.sunder) damage *= 1 + enemy.sunder.percent / 100;
   else if (enemy.metal) damage = metalDamage;
   const stats = damageByType.get(type);
   stats.total += Math.min(enemy.hp, damage);
-  if (enemy.hp > 0 && damage >= enemy.hp && type.killGoldMultiplier) {
-    enemy.reward = Math.round(enemy.reward * killGoldMultiplier(type));
-    dropBonusCoins(enemy);
+  if (enemy.hp > 0 && damage >= enemy.hp) {
+    const bounty = enemy.bountyTime > 0 && enemy.bountyTower !== attacker
+      ? Math.max(1, Math.round(enemy.reward * .5)) : 0;
+    if (type.killGoldMultiplier) enemy.reward = Math.round(enemy.reward * killGoldMultiplier(type));
+    enemy.reward += bounty;
+    if (type.killGoldMultiplier || bounty) dropBonusCoins(enemy);
   }
   enemy.hp -= damage;
   damageRankingDirty = true;
@@ -323,17 +468,34 @@ function supportPower(tower) {
   return tower.type.support.percent + tower.type.support.percentPerLevel * (tower.level - 1);
 }
 
+function relayCells({x, y}) {
+  return adjacentCells({x, y}).filter(cell => cell.tower && !cell.tower.type.support)
+    .map(({tower}) => {
+      const farX = 2 * tower.x - x;
+      const farY = 2 * tower.y - y;
+      if (farX >= 0 && farX < columns && farY >= 0 && farY < rows) return cells[farY * columns + farX];
+      return null;
+    }).filter(Boolean);
+}
+
 function receivingSupport(tower) {
   let strongest = 0;
   for (const {tower:neighbor} of adjacentCells(tower)) {
     if (neighbor?.type.support) strongest = Math.max(strongest, supportPower(neighbor));
+  }
+  if (activeRewards.has("relay")) {
+    for (const {tower:source} of relayCells(tower)) {
+      if (source?.type.support) strongest = Math.max(strongest, supportPower(source) / 2);
+    }
   }
   return strongest;
 }
 
 function towerDamageMultiplier(tower, support = receivingSupport(tower)) {
   const growth = tower.type.damageGrowth ?? mergeDamageMultiplier;
-  return attackMultiplier * towerAttackMultipliers.get(tower.type) * growth ** (tower.level - 1) * (1 + support / 100);
+  const rewardBonus = (activeRewards.has("attack") ? 8 : 0) + waveAttackBonus;
+  return attackMultiplier * towerAttackMultipliers.get(tower.type) * growth ** (tower.level - 1) *
+    (1 + support / 100) * (1 + rewardBonus / 100);
 }
 
 function slowDuration(type, levelsGained) {
@@ -351,8 +513,10 @@ function killGoldMultiplier(type) {
 function towerTooltip(tower, support) {
   const {type, level} = tower;
   const name = type.name + " Lv." + level;
+  const reward = towerRewardByType.get(type);
+  const ability = activeRewards.has(reward?.id) ? [reward.name + " · " + reward.description] : [];
   if (type.support) {
-    return [name, "上下左右の攻撃塔の攻撃力 +" + supportPower(tower) + "%", "最も強い支援のみ適用"].join("\n");
+    return [name, "上下左右の攻撃塔の攻撃力 +" + supportPower(tower) + "%", "最も強い支援のみ適用", ...ability].join("\n");
   }
   const levelsGained = level - 1;
   const damageMultiplier = towerDamageMultiplier(tower, support);
@@ -382,13 +546,15 @@ function towerTooltip(tower, support) {
   if (type.sunder) lines.push("被ダメージ +" + format(sunderPercent(type, levelsGained)) +
     "%・" + format(type.sunder.duration) + "秒");
   if (type.killGoldMultiplier) lines.push("とどめを刺すと、その敵の撃破ゴールドが約" + format(killGoldMultiplier(type)) + "倍（整数に丸める）");
-  return lines.join("\n");
+  return [...lines, ...ability].join("\n");
 }
 
 function updateSupportPreview() {
   for (const cell of supportPreview) cell.button.classList.remove("support-target", "support-target-built");
   const tower = (hoveredCell ?? focusedCell ?? mergeSource)?.tower;
-  supportPreview = tower?.type.support ? adjacentCells(tower).filter(cell => !cell.road && !cell.tower?.type.support) : [];
+  supportPreview = tower?.type.support ? adjacentCells(tower) : [];
+  if (tower?.type.support && activeRewards.has("relay")) supportPreview.push(...relayCells(tower));
+  supportPreview = supportPreview.filter(cell => !cell.road && !cell.tower?.type.support);
   for (const cell of supportPreview) {
     cell.button.classList.add(cell.tower ? "support-target-built" : "support-target");
   }
@@ -613,7 +779,8 @@ for (const {id, label, type} of upgrades) {
     if (!isTowerUnlocked(type)) return;
     const cost = permanentCost(progress[id]);
     if (!isDebugMode() && progress.crystals < cost) return;
-    if (!isDebugMode()) progress.crystals -= cost;
+    if (isDebugMode()) progress.freeUpgradeCost += cost;
+    else progress.crystals -= cost;
     progress[id]++;
     saveProgress();
     refresh();
@@ -622,6 +789,8 @@ for (const {id, label, type} of upgrades) {
 }
 
 function refresh() {
+  refreshRewardButton();
+  get("reset-upgrades").disabled = !upgrades.some(({id}) => progress[id] > 0);
   const balances = isDebugMode() ? ["∞ G", "∞ C"] : [gold + " G", progress.crystals + " C"];
   for (const [index, {original, value}] of resourceDisplays.entries()) {
     original.textContent = balances[index];
@@ -660,6 +829,17 @@ function refresh() {
 }
 
 function reset() {
+  embers.clear();
+  if (waveRewardsDialog.open) waveRewardsDialog.close();
+  unclaimedRewards.clear();
+  reservedRewards.clear();
+  activeRewards.clear();
+  pendingRewards.length = 0;
+  waveAttackBonus = 0;
+  waveRewardStatus.hidden = true;
+  rewardHistory.length = 0;
+  selectedRewards.open = false;
+  renderSelectedRewards();
   resetDamageTotals();
   for (const stats of purchasesByType.values()) stats.total = 0;
   renderPurchaseRanking();
@@ -699,11 +879,14 @@ function startWave() {
   clearTimeout(nextWaveTimer);
   nextWaveTimer = undefined;
   wave++;
+  applyWaveRewards();
   remaining = Math.min(wave >= 100 ? 32 : 28, 5 + wave);
   healerPending = false;
   spawnIn = 0;
   phase = "running";
+  renderSelectedRewards();
   refresh();
+  updateTowerDetails();
   note("第" + wave + "ウェーブの敵が接近中。");
 }
 start.onclick = startWave;
@@ -738,6 +921,22 @@ get("debug-enable").onclick = () => {
   debugConfirm.close();
   refresh();
   note("デバッグモードを有効にしました。");
+};
+get("reset-upgrades").onclick = () => {
+  if (!upgrades.some(({id}) => progress[id] > 0)) return;
+  const totalCost = upgrades.reduce((total, {id}) => {
+    const level = progress[id];
+    return total + level * (permanentCost(0) + permanentCost(level - 1)) / 2;
+  }, 0);
+  const refund = totalCost - progress.freeUpgradeCost;
+  if (!window.confirm("永続強化をすべてLv.0に戻し、クリスタルを" + refund +
+      "個返却します。効果の変更は次の挑戦から有効です。リセットしますか？")) return;
+  for (const {id} of upgrades) progress[id] = 0;
+  progress.freeUpgradeCost = 0;
+  progress.crystals += refund;
+  saveProgress();
+  refresh();
+  note("永続強化をリセットし、クリスタルを" + refund + "個返却しました。");
 };
 get("reset-all").onclick = () => {
   if (!window.confirm("最高ウェーブ、クリスタル、永続強化をすべて消去します。元に戻せません。初期化しますか？")) return;
@@ -866,6 +1065,67 @@ function fireBlast(target, type, damage) {
   impact.style.width = (range * 2 / columns * 100) + "%";
   impact.addEventListener("animationend", () => impact.remove(), {once:true});
   effects.append(impact);
+  if (activeRewards.has("fire")) {
+    const x = Math.round(target.x * 2) / 2;
+    const y = Math.round(target.y * 2) / 2;
+    const key = x + "," + y;
+    const existing = embers.get(key);
+    if (existing) {
+      existing.remaining = 1.5;
+      existing.dps = Math.max(existing.dps, damage * .5);
+    } else {
+      const el = document.createElement("div");
+      el.className = "fire-embers";
+      positionEffect(el, x, y);
+      el.style.width = (1.2 / columns * 100) + "%";
+      effects.prepend(el);
+      embers.set(key, {x, y, el, type, dps:damage * .5, remaining:1.5});
+    }
+  }
+}
+
+function updateEmbers(dt) {
+  if (!embers.size) return;
+  for (const enemy of enemies) {
+    if (enemy.hp <= 0) continue;
+    let strongest;
+    let damage = 0;
+    for (const ember of embers.values()) {
+      const amount = ember.dps * Math.min(dt, ember.remaining);
+      if (amount <= damage || Math.hypot(enemy.x - ember.x, enemy.y - ember.y) > .6) continue;
+      strongest = ember;
+      damage = amount;
+    }
+    if (strongest) dealDamage(enemy, strongest.type, damage, false, Math.min(dt, strongest.remaining));
+  }
+  for (const [key, ember] of embers) {
+    ember.remaining -= dt;
+    if (ember.remaining > 0) continue;
+    ember.el.remove();
+    embers.delete(key);
+  }
+}
+
+function firePiercingShot(tower, target, damage) {
+  const dx = target.x - tower.x;
+  const dy = target.y - tower.y;
+  const length = Math.hypot(dx, dy);
+  if (!length) return;
+  let next;
+  let nearest = 2;
+  for (const enemy of enemies) {
+    if (enemy === target || enemy.hp <= 0) continue;
+    const x = enemy.x - target.x;
+    const y = enemy.y - target.y;
+    const ahead = (x * dx + y * dy) / length;
+    if (ahead <= 0 || ahead >= nearest || Math.abs(x * dy - y * dx) / length > .35) continue;
+    next = enemy;
+    nearest = ahead;
+  }
+  if (next) {
+    dealDamage(next, tower.type, damage * .5);
+    beam(target, next, tower.type);
+  }
 }
 
 function dropBonusCoins(enemy) {
@@ -978,7 +1238,8 @@ function burstBoss(enemy) {
   effects.append(burst);
 }
 
-function chainLightning(first, type, damage) {
+function chainLightning(first, tower, damage) {
+  const {type} = tower;
   const hit = new Set([first]);
   let previous = first;
   let chainDamage = damage;
@@ -996,10 +1257,15 @@ function chainLightning(first, type, damage) {
     if (!nearest) break;
     chainDamage *= .6;
     dealDamage(nearest, type, chainDamage);
+    if (hit.size === 1 && tower.charged) {
+      stopEnemy(nearest, .4);
+      tower.charged = false;
+    }
     beam(previous, nearest, type);
     hit.add(nearest);
     previous = nearest;
   }
+  if (hit.size === 1 && activeRewards.has("lightning")) tower.charged = true;
 }
 
 function positionEnemy(enemy) {
@@ -1023,15 +1289,56 @@ function knockbackDistance(type, enemyClass) {
   return type.knockback[enemyClass] * towerEffectMultipliers.get(type);
 }
 
+function stopEnemy(enemy, duration) {
+  if (enemy.hp > 0 && !enemy.boss && !enemy.casting && !enemy.recovery) {
+    enemy.stoppedFor = Math.max(enemy.stoppedFor ?? 0, duration);
+  }
+}
+
 function pushEnemy(enemy, type) {
   if (enemy.knockbackLockout > 0 || enemy.casting) return;
   const {knockback} = type;
   const distance = knockbackDistance(type, enemy.boss ? "boss" : enemy.heavy ? "heavy" : "normal");
+  const previousProgress = enemy.progress;
   enemy.progress = Math.max(0, enemy.progress - distance);
   enemy.baseAttackTime = undefined;
-  enemy.stoppedFor = enemy.boss ? 0 : knockback.stopDuration;
+  enemy.stoppedFor = Math.max(enemy.stoppedFor ?? 0, enemy.boss ? 0 : knockback.stopDuration);
   enemy.knockbackLockout = enemy.stoppedFor + knockback.cooldown;
   positionEnemy(enemy);
+  if (activeRewards.has("knockback")) {
+    let trailing;
+    for (const other of enemies) {
+      if (other === enemy || other.hp <= 0 || other.progress >= previousProgress || other.progress < enemy.progress) continue;
+      if (!trailing || other.progress > trailing.progress) trailing = other;
+    }
+    if (trailing) stopEnemy(trailing, .45);
+  }
+}
+
+function spreadDefeatEffects(enemy) {
+  const spreadSlow = activeRewards.has("slow") && enemy.slow > 0;
+  const poison = activeRewards.has("poison") && enemy.poison;
+  if (!spreadSlow && !poison) return;
+  let poisonTarget;
+  let poisonDistance = 1.25;
+  for (const other of enemies) {
+    if (other.hp <= 0 || other.recovery) continue;
+    const distance = Math.hypot(other.x - enemy.x, other.y - enemy.y);
+    if (spreadSlow && distance <= 1 && other.baseAttackTime === undefined &&
+        (other.slow <= 0 || other.slowPercent <= enemy.slowPercent)) {
+      other.slowPercent = enemy.slowPercent;
+      other.slow = Math.max(other.slow, .5);
+      other.el.classList.add("chilled");
+    }
+    if (poison && !other.poison && distance <= poisonDistance) {
+      poisonTarget = other;
+      poisonDistance = distance;
+    }
+  }
+  if (poisonTarget) {
+    poisonTarget.poison = {...poison};
+    poisonTarget.el.classList.add("poisoned");
+  }
 }
 
 function update(dt) {
@@ -1043,6 +1350,7 @@ function update(dt) {
   });
   updateCannonballs(dt);
   if (phase !== "running") return;
+  updateEmbers(dt);
   let changed = false;
   defenseIncomeTime += dt;
   const defenseIncome = Math.floor(defenseIncomeTime + 1e-9);
@@ -1065,6 +1373,7 @@ function update(dt) {
   let treasureEscaped = false;
   for (const enemy of enemies) {
     if (enemy.hp <= 0) continue;
+    if (enemy.bountyTime > 0) enemy.bountyTime -= dt;
     if (enemy.poison) {
       const poison = enemy.poison;
       const elapsed = Math.min(dt, poison.remaining);
@@ -1085,13 +1394,13 @@ function update(dt) {
       }
     }
     if (enemy.knockbackLockout > 0) enemy.knockbackLockout = Math.max(0, enemy.knockbackLockout - dt);
+    const stoppedTime = Math.min(dt, enemy.stoppedFor ?? 0);
+    enemy.stoppedFor = Math.max(0, (enemy.stoppedFor ?? 0) - stoppedTime);
     if (enemy.baseAttackTime !== undefined) {
-      enemy.baseAttackTime += dt;
+      enemy.baseAttackTime += dt - stoppedTime;
       enemy.slow = Math.max(0, enemy.slow - dt);
       continue;
     }
-    const stoppedTime = Math.min(dt, enemy.stoppedFor ?? 0);
-    enemy.stoppedFor = Math.max(0, (enemy.stoppedFor ?? 0) - stoppedTime);
     enemy.slow -= stoppedTime;
     if (enemy.casting || enemy.recovery) {
       enemy.slow = Math.max(0, enemy.slow - (dt - stoppedTime));
@@ -1143,11 +1452,32 @@ function update(dt) {
       fireCannon(tower, target, damage);
       continue;
     }
-    const damaged = dealDamage(target, type, damage);
+    const guarded = target.guard > 0 && !target.recovery;
+    const damaged = dealDamage(target, type, damage, true, 1, tower);
     beam(tower, target, type);
-    if (type.chainRange) chainLightning(target, type, damage);
+    if (type.chainRange) chainLightning(target, tower, damage);
     if (type.blast) fireBlast(target, type, damage);
+    if (type === towerRewards[0].type && activeRewards.has("rapid")) {
+      tower.hitStreak = damaged ? (tower.lastTarget === target ? tower.hitStreak : 0) + 1 : 0;
+      tower.lastTarget = target;
+      if (tower.hitStreak === 5) {
+        tower.hitStreak = 0;
+        if (target.hp > 0) dealDamage(target, type, damage);
+      }
+    }
+    if (type.sunder && target.hp > 0 && (damaged || (guarded && activeRewards.has("sunder")))) {
+      const percent = sunderPercent(type, levelsGained);
+      if (!target.sunder || percent >= target.sunder.percent) {
+        target.sunder = {percent, remaining:type.sunder.duration};
+        target.el.classList.add("sundered");
+      }
+    }
     if (!damaged) continue;
+    if (type === towerRewards[1].type && activeRewards.has("sniper")) firePiercingShot(tower, target, damage);
+    if (type.killGoldMultiplier && activeRewards.has("gold-mark") && target.hp > 0) {
+      target.bountyTime = 3;
+      target.bountyTower = tower;
+    }
     if (type.slow && target.baseAttackTime === undefined) {
       const slowPercent = type.slow.percent + type.slow.percentPerLevel * levelsGained;
       if (target.slow <= 0 || slowPercent >= target.slowPercent) {
@@ -1163,15 +1493,9 @@ function update(dt) {
         target.el.classList.add("poisoned");
       }
     }
-    if (type.sunder && target.hp > 0) {
-      const percent = sunderPercent(type, levelsGained);
-      if (!target.sunder || percent >= target.sunder.percent) {
-        target.sunder = {percent, remaining:type.sunder.duration};
-        target.el.classList.add("sundered");
-      }
-    }
   }
   for (const enemy of enemies) {
+    if (enemy.hp <= 0) spreadDefeatEffects(enemy);
     if (enemy.recovery) advanceRecovery(enemy, dt);
   }
   for (const enemy of enemies) {
@@ -1220,12 +1544,19 @@ function update(dt) {
     progress.crystalRemainder = credit % killsPerCrystal;
   }
   const cleared = life > 0 && !remaining && !enemies.length;
+  if (life === 0 || cleared) {
+    for (const ember of embers.values()) ember.el.remove();
+    embers.clear();
+  }
   if (life === 0) {
     selectMergeSource(null);
     gold = startingGold;
     for (const enemy of enemies) enemy.el.remove();
     enemies = [];
     phase = "lost";
+    renderSelectedRewards();
+    if (waveRewardsDialog.open) waveRewardsDialog.close();
+    waveRewardStatus.hidden = true;
     note("基地が陥落しました。ゴールドが初期値に戻りました。リセットで再挑戦できます。");
     get("defeat-wave").textContent = wave;
     get("defeat-best").textContent = getBestWave() || "—";
@@ -1233,13 +1564,16 @@ function update(dt) {
     changed = true;
   } else if (cleared) {
     phase = "ready";
+    renderSelectedRewards();
     const recovered = life < maxLife;
     life = Math.min(maxLife, life + 1);
-    gold += waveReward;
-    const crystalReward = Math.max(1, Math.floor(wave / 2));
+    const clearGold = waveReward + (activeRewards.has("clear-gold") ? 3 : 0);
+    gold += clearGold;
+    const crystalReward = Math.max(1, Math.floor(wave / 10));
     progress.crystals += crystalReward;
     const unlocked = recordWaveClear();
-    const rewardMessage = "ウェーブ突破。防衛報酬 " + waveReward + " G と " + crystalReward + " C を獲得しました。" +
+    if (wave % 5 === 0) awardWaveReward();
+    const rewardMessage = "ウェーブ突破。防衛報酬 " + clearGold + " G と " + crystalReward + " C を獲得しました。" +
       (recovered ? " 基地HPが1回復しました。" : "");
     if (unlocked.length > 0) {
       note(rewardMessage);
