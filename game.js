@@ -1052,6 +1052,7 @@ const accountDialog = get("account-dialog");
 const accountForm = get("account-form");
 const accountMessage = get("account-message");
 const cloudStatus = get("cloud-status");
+let cloudStatusMessage = [];
 let accountBusy = false;
 let accountOpened = false;
 let cloudSaving = false;
@@ -1094,7 +1095,14 @@ function updateAccountControls() {
   }
 }
 
-function showCloudStatus(message) {
+function showCloudStatus(...message) {
+  cloudStatusMessage = message;
+  renderCloudStatus();
+}
+
+function renderCloudStatus() {
+  const [template = "", ...values] = cloudStatusMessage;
+  const message = t(template, ...values);
   cloudStatus.hidden = !message;
   cloudStatus.textContent = message;
 }
@@ -1108,7 +1116,8 @@ function setCloudAccount(data, importedProgress) {
   else loadLocalProgress();
   reset();
   updateAccountControls();
-  showCloudStatus(cloudAccount ? t("{0}でログイン中。敗北時にクラウド保存します。", cloudAccount.username) : "");
+  if (cloudAccount) showCloudStatus("{0}でログイン中。敗北時にクラウド保存します。", cloudAccount.username);
+  else showCloudStatus();
 }
 
 async function restoreCloudSession() {
@@ -1132,7 +1141,7 @@ async function sendCloudSave() {
   cloudSaving = true;
   cloudIssue = "";
   updateAccountControls();
-  showCloudStatus(t("クラウドに保存中…"));
+  showCloudStatus("クラウドに保存中…");
   try {
     while (pendingCloudSave) {
       const snapshot = pendingCloudSave;
@@ -1143,11 +1152,11 @@ async function sendCloudSave() {
       if (pendingCloudSave === snapshot) pendingCloudSave = null;
     }
     accountMessage.textContent = "";
-    showCloudStatus(t("クラウドに保存しました。"));
+    showCloudStatus("クラウドに保存しました。");
   } catch (error) {
     cloudIssue = ["save_conflict", "session_expired", "invalid_save"].includes(error.message) ? error.message : "network";
-    const message = t(accountErrors[cloudIssue] ?? "クラウドに保存できませんでした。アカウント画面から再試行できます。");
-    accountMessage.textContent = message;
+    const message = accountErrors[cloudIssue] ?? "クラウドに保存できませんでした。アカウント画面から再試行できます。";
+    accountMessage.textContent = t(message);
     showCloudStatus(message);
   } finally {
     cloudSaving = false;
@@ -1183,7 +1192,7 @@ accountForm.onsubmit = async event => {
       cloudIssue = data.version === cloudAccount.version ? "" : "save_conflict";
       if (cloudIssue) {
         accountMessage.textContent = t(accountErrors[cloudIssue]);
-        showCloudStatus(t(accountErrors[cloudIssue]));
+        showCloudStatus(accountErrors[cloudIssue]);
       } else {
         accountMessage.textContent = "";
         accountDialog.close();
@@ -1892,6 +1901,7 @@ get("game-language").onchange = event => {
     // The selected language still applies to the current page.
   }
   applyLanguage();
+  renderCloudStatus();
   const history = get("message-history");
   for (const entry of history.children) {
     if (entry.dataset.messageKey) entry.textContent = t(entry.dataset.messageKey);
