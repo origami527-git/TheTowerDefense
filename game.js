@@ -1085,6 +1085,8 @@ function updateAccountControls() {
   accountForm.hidden = Boolean(cloudAccount) && cloudIssue !== "session_expired";
   get("account-signed-in").hidden = !cloudAccount;
   get("account-username").textContent = cloudAccount?.username ?? "";
+  get("cloud-save-now").disabled = !cloudAccount || cloudSaving || accountBusy ||
+    cloudIssue === "save_conflict" || cloudIssue === "session_expired";
   get("cloud-retry").hidden = !pendingCloudSave || Boolean(cloudIssue && cloudIssue !== "network");
   get("cloud-retry").disabled = cloudSaving || accountBusy;
   get("cloud-reload").hidden = cloudIssue !== "save_conflict";
@@ -1141,6 +1143,7 @@ async function sendCloudSave() {
   cloudSaving = true;
   cloudIssue = "";
   updateAccountControls();
+  accountMessage.textContent = t("クラウドに保存中…");
   showCloudStatus("クラウドに保存中…");
   try {
     while (pendingCloudSave) {
@@ -1151,7 +1154,7 @@ async function sendCloudSave() {
       cloudAccount.version = result.version;
       if (pendingCloudSave === snapshot) pendingCloudSave = null;
     }
-    accountMessage.textContent = "";
+    accountMessage.textContent = t("クラウドに保存しました。");
     showCloudStatus("クラウドに保存しました。");
   } catch (error) {
     cloudIssue = ["save_conflict", "session_expired", "invalid_save"].includes(error.message) ? error.message : "network";
@@ -1170,6 +1173,7 @@ get("open-account").onclick = () => {
   accountDialog.showModal();
 };
 get("cloud-retry").onclick = sendCloudSave;
+get("cloud-save-now").onclick = queueCloudSave;
 
 accountForm.onsubmit = async event => {
   event.preventDefault();
