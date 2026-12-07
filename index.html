@@ -15,21 +15,22 @@
 <div><p class="eyebrow">TOWER DEFENSE</p><h1><button id="debug-open" type="button" aria-haspopup="dialog">翠の砦</button></h1></div>
 <div class="header-actions">
 <button id="open-account" class="quiet" type="button" aria-haspopup="dialog">ログイン</button>
+<button id="open-leaderboard" class="quiet" type="button" aria-haspopup="dialog">ランキング</button>
 <button id="open-manual" class="quiet" type="button" aria-haspopup="dialog">遊び方</button>
 <button id="reset" class="quiet" type="button">リセット</button>
 </div>
 </header>
 <p id="cloud-status" class="hint" role="status" hidden></p>
 <section class="stats" aria-label="戦況">
-<div class="resource-stat"><span>ゴールド</span><strong id="gold"></strong><img src="gold.png" width="32" height="32" alt=""></div>
-<div class="resource-stat"><span>クリスタル</span><strong id="crystals"></strong><img src="crystal.png" width="32" height="32" alt=""></div>
+<div class="resource-stat"><span>ゴールド</span><strong id="gold"></strong><img src="assets/ui/gold.png" width="32" height="32" alt=""></div>
+<div class="resource-stat"><span>クリスタル</span><strong id="crystals"></strong><img src="assets/ui/crystal.png" width="32" height="32" alt=""></div>
 <div>基地耐久<strong id="life"></strong></div>
 <div>ウェーブ<strong id="wave"></strong></div>
 <div>最高ウェーブ<strong id="best-wave"></strong></div>
 </section>
 <div class="floating-resources">
-<div id="floating-gold" class="floating-resource" hidden><img src="gold.png" width="20" height="20" alt="ゴールド"><strong></strong></div>
-<div id="floating-crystals" class="floating-resource" hidden><img src="crystal.png" width="20" height="20" alt="クリスタル"><strong></strong></div>
+<div id="floating-gold" class="floating-resource" hidden><img src="assets/ui/gold.png" width="20" height="20" alt="ゴールド"><strong></strong></div>
+<div id="floating-crystals" class="floating-resource" hidden><img src="assets/ui/crystal.png" width="20" height="20" alt="クリスタル"><strong></strong></div>
 </div>
 <div class="layout">
 <section class="field" aria-label="戦場">
@@ -97,6 +98,21 @@
 </aside>
 </div>
 </main>
+<dialog id="leaderboard-dialog" aria-labelledby="leaderboard-title">
+  <h2 id="leaderboard-title">最高ウェーブランキング</h2>
+  <p class="hint">敗北時にクラウドへ保存された記録の上位20件です。</p>
+  <label for="leaderboard-course">コース</label>
+  <select id="leaderboard-course">
+    <option value="suiryo">翠嶺</option>
+    <option value="ravine">晶石峡谷</option>
+  </select>
+  <p id="leaderboard-status" class="hint" role="status"></p>
+  <table id="leaderboard-table" hidden>
+    <thead><tr><th scope="col">順位</th><th scope="col">ユーザー名</th><th scope="col">最高突破</th></tr></thead>
+    <tbody id="leaderboard-entries"></tbody>
+  </table>
+  <form method="dialog"><button class="quiet" type="submit">閉じる</button></form>
+</dialog>
 <dialog id="account-dialog" aria-labelledby="account-title">
   <h2 id="account-title">クラウド保存</h2>
   <p class="hint">ログインすると、敗北時に最高ウェーブ・クリスタル・永続強化を保存します。</p>

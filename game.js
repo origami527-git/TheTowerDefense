@@ -953,6 +953,47 @@ get("retry").onclick = reset;
 const debugConfirm = get("debug-confirm");
 get("debug-open").onclick = () => debugConfirm.showModal();
 get("open-manual").onclick = () => get("game-manual").showModal();
+const leaderboardDialog = get("leaderboard-dialog");
+const leaderboardCourse = get("leaderboard-course");
+let leaderboardRequest;
+
+async function loadLeaderboard() {
+  leaderboardRequest?.abort();
+  const request = new AbortController();
+  leaderboardRequest = request;
+  const status = get("leaderboard-status");
+  const table = get("leaderboard-table");
+  const entries = get("leaderboard-entries");
+  table.hidden = true;
+  entries.replaceChildren();
+  status.textContent = "読み込み中…";
+  try {
+    const response = await fetch("/api/leaderboard?course=" + leaderboardCourse.value, {
+      signal:request.signal, cache:"no-store"
+    });
+    if (!response.ok) throw new Error("Leaderboard unavailable");
+    const data = await response.json();
+    if (request.signal.aborted) return;
+    for (const {rank, username, wave} of data.entries) {
+      const row = entries.insertRow();
+      for (const value of [rank, username, wave]) row.insertCell().textContent = value;
+    }
+    table.hidden = !data.entries.length;
+    status.textContent = data.entries.length ? "" : "保存された記録はまだありません。";
+  } catch {
+    if (!request.signal.aborted) status.textContent = "ランキングを読み込めませんでした。";
+  }
+}
+
+get("open-leaderboard").onclick = () => {
+  leaderboardCourse.value = currentCourse === "ravine" ? "ravine" : "suiryo";
+  leaderboardDialog.showModal();
+  void loadLeaderboard();
+};
+leaderboardCourse.onchange = loadLeaderboard;
+leaderboardDialog.addEventListener("close", () => {
+  if (!leaderboardDialog.open) leaderboardRequest?.abort();
+});
 get("debug-enable").onclick = () => {
   if (cloudAccount) return;
   debugBestWaves = {bestWave:50, bestWaveRavine:50};
