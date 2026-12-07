@@ -299,6 +299,10 @@ button:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
   transform:translate(-50%,-50%) rotate(45deg);
 }
 .actor.chilled .enemy-body { filter:drop-shadow(0 0 2px #90def4) drop-shadow(0 0 3px #90def4); }
+.actor.bounty-marked .enemy-body { filter:drop-shadow(0 0 2px #fff2a0) drop-shadow(0 0 5px #ffba38); }
+.actor.chilled.bounty-marked .enemy-body {
+  filter:drop-shadow(0 0 2px #90def4) drop-shadow(0 0 2px #fff2a0) drop-shadow(0 0 5px #ffba38);
+}
 .actor.poisoned i { background:#bde86d; }
 .actor.sundered::after {
   content:"";

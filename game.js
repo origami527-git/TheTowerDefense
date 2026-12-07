@@ -63,8 +63,8 @@ function drawTerrain(colors = ["#2e5140", "#2a4b3b", "#3c6349", "#487453", "#594
   }
 }
 const types = [
-  { name:"連射塔", price:65, range:2.6, damage:11, delay:.42, color:"#a8e9b2", detail:"近距離・高連射" },
-  { name:"狙撃塔", price:100, range:4.3, damage:53, delay:1.7, color:"#f9c982", detail:"長射程・高威力" },
+  { name:"連射塔", price:65, range:2.5, damage:11, delay:.42, color:"#a8e9b2", detail:"近距離・高連射" },
+  { name:"狙撃塔", price:100, range:4.3, damage:53, delay:1.8, color:"#f9c982", detail:"長射程・高威力" },
   { name:"氷結塔", price:85, range:2.8, damage:8, delay:.72, color:"#90def4", detail:"減速", damageGrowth:1.45, slow:{percent:20, percentPerLevel:4, duration:.5, durationPerLevel:.08} },
   { name:"雷撃塔", price:110, range:2.1, damage:21, delay:.9, color:"#d5acff", detail:"連鎖", chainRange:1.6 },
   { name:"火炎塔", price:70, range:2.3, damage:10, delay:.7, color:"#ff9c55", unlockWave:5, detail:"範囲攻撃", blast:{range:1, additionalTargets:4, damageRatio:.6} },
@@ -233,7 +233,7 @@ const towerRewards = [
   ["poison", "毒の伝染", "毒状態の敵が倒れると近くの敵1体に残り時間ごと毒が移る", 0, "伝染範囲が1.25マスから1.4マスに"],
   ["knockback", "衝突", "押し戻した敵が後続にぶつかると後続の敵1体が短時間停止する", 1, "後続の停止時間が0.45秒から0.5秒に"],
   ["sunder", "装甲破砕", "破甲状態の敵に命中するとガードを追加で1枚削る", 1, "破甲の持続時間が3秒から3.3秒に"],
-  ["gold-mark", "賞金首", "印を付けた敵を別の塔が倒すと追加ゴールドを得る", 2, "印の持続時間が3秒から3.4秒に"],
+  ["gold-mark", "賞金首", "命中した敵に30%の確率で金色の印を付け、別の塔が倒すと追加ゴールドを得る", 2, "印の持続時間が3秒から3.4秒に"],
   ["relay", "中継", "隣接する攻撃塔のさらに1マス先に半分の支援効果が届く", 0, "中継先に届く支援効果が50%から55%に"]
 ].map(([id, name, description, group, upgradeDescription], index) =>
   ({id, name, description, group, upgradeDescription, type:types[index]}));
@@ -1676,7 +1676,13 @@ function update(dt) {
   let treasureEscaped = false;
   for (const enemy of enemies) {
     if (enemy.hp <= 0) continue;
-    if (enemy.bountyTime > 0) enemy.bountyTime -= dt;
+    if (enemy.bountyTime > 0) {
+      enemy.bountyTime = Math.max(0, enemy.bountyTime - dt);
+      if (enemy.bountyTime === 0) {
+        enemy.bountyTower = undefined;
+        enemy.el.classList.remove("bounty-marked");
+      }
+    }
     if (enemy.poison) {
       const poison = enemy.poison;
       const elapsed = Math.min(dt, poison.remaining);
@@ -1778,9 +1784,10 @@ function update(dt) {
     }
     if (!damaged) continue;
     if (type === towerRewards[1].type && activeRewards.has("sniper")) firePiercingShot(tower, target, damage);
-    if (type.killGoldMultiplier && activeRewards.has("gold-mark") && target.hp > 0) {
+    if (type.killGoldMultiplier && activeRewards.has("gold-mark") && target.hp > 0 && Math.random() < .3) {
       target.bountyTime = activeRewards.has("gold-mark-upgrade") ? 3.4 : 3;
       target.bountyTower = tower;
+      target.el.classList.add("bounty-marked");
     }
     if (type.slow && target.baseAttackTime === undefined) {
       const slowPercent = type.slow.percent + type.slow.percentPerLevel * levelsGained;

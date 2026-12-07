@@ -144,7 +144,7 @@ const englishText = {
   "破甲状態の敵に命中するとガードを追加で1枚削る":"Hits remove one extra guard from enemies with weakened armor",
   "破甲の持続時間が3秒から3.3秒に":"Armor weakening lasts 3.3s instead of 3s",
   "賞金首":"Marked Bounty",
-  "印を付けた敵を別の塔が倒すと追加ゴールドを得る":"Earn bonus gold when another tower kills a marked enemy",
+  "命中した敵に30%の確率で金色の印を付け、別の塔が倒すと追加ゴールドを得る":"Hits have a 30% chance to apply a golden mark. Earn bonus gold when another tower kills a marked enemy",
   "印の持続時間が3秒から3.4秒に":"Marks last 3.4s instead of 3s",
   "中継":"Relay",
   "隣接する攻撃塔のさらに1マス先に半分の支援効果が届く":"Relay half the support bonus one tile farther through an adjacent attack tower",
