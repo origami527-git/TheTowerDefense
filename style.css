@@ -4,6 +4,7 @@ body { margin:0; background:radial-gradient(ellipse at top left,#233a31,transpar
 main { max-width:1200px; margin:auto; padding:clamp(16px,4vw,54px); }
 header,.legend { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 .header-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
+#game-language { min-height:34px; font:inherit; font-size:.875rem; }
 #open-manual,#open-account,#open-leaderboard { min-height:34px; padding:5px 9px; font-size:.875rem; }
 h1 { margin:0 0 18px; font-size:clamp(2rem,5vw,3.2rem); letter-spacing:.08em; }
 #debug-open { padding:0; border:0; background:transparent; letter-spacing:inherit; }

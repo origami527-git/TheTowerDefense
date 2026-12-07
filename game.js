@@ -95,7 +95,6 @@ const towerUpgrades = types.flatMap((type, index) => type.support ? [] : [{
     type.sunder ? "破甲効果" : type.killGoldMultiplier ? "撃破ゴールドボーナス" : "攻撃力"
 }]).map(upgrade => ({
   ...upgrade,
-  label:upgrade.type.name + "の" + upgrade.stat,
   effect:"+" + towerUpgradeBonusPercent + "% / Lv"
 }));
 const upgrades = [
@@ -196,9 +195,9 @@ function updateSpeedButton() {
   fastForwardButton.disabled = recordAttempt;
   const speedLimit = get("speed-limit");
   speedLimit.hidden = fiveTimesAvailable;
-  speedLimit.textContent = recordAttempt
+  speedLimit.textContent = t(recordAttempt
     ? "記録挑戦中は1×固定"
-    : "5×はクリア済みの50ウェーブ区切りまで";
+    : "5×はクリア済みの50ウェーブ区切りまで");
   fastForwardButton.setAttribute("aria-pressed", gameSpeed > 1);
   fastForwardButton.firstElementChild.textContent = gameSpeed + "×";
 }
@@ -256,33 +255,43 @@ const rewardGroups = [
   ]
 ].map((group, index) => [
   ...towerRewards.filter(reward => reward.group === index).flatMap(reward => {
-    const name = reward.type.name + "「" + reward.name + "」";
     const unlockWave = reward.type.unlockWave ?? 5;
     return [
-      {...reward, label:name + " — " + reward.description + "（この挑戦中）", unlockWave},
+      {...reward, unlockWave},
       {id:reward.id + "-upgrade", type:reward.type, requires:reward.id, unlockWave,
-        label:name + "強化 — " + reward.upgradeDescription + "（この挑戦中）"}
+        name:reward.name, description:reward.upgradeDescription}
     ];
   }),
   ...group
 ]);
 
+function rewardLabel(reward) {
+  if (!reward.type) return t(reward.label);
+  const template = reward.requires ? "{0}「{1}」強化 — {2}（この挑戦中）" : "{0}「{1}」 — {2}（この挑戦中）";
+  return t(template, t(reward.type.name), t(reward.name), t(reward.description));
+}
+
+function upgradeLabel(upgrade) {
+  return upgrade.type ? t("{0}の{1}", t(upgrade.type.name), t(upgrade.stat)) : t(upgrade.label);
+}
+
 function refreshRewardButton() {
   openWaveRewards.hidden = phase === "lost" || !unclaimedRewards.size;
-  openWaveRewards.textContent = "報酬を選ぶ（" + unclaimedRewards.size + "件）";
+  openWaveRewards.textContent = t("報酬を選ぶ（{0}件）", unclaimedRewards.size);
+  waveRewardStatus.textContent = t("選択した報酬 {0}件はウェーブ{1}から有効です。", pendingRewards.length, wave + 1);
 }
 
 function renderSelectedRewards() {
   selectedRewards.hidden = !rewardHistory.length;
-  selectedRewards.querySelector("summary").textContent = "選択した報酬（" + rewardHistory.length + "件）";
+  selectedRewards.querySelector("summary").textContent = t("選択した報酬（{0}件）", rewardHistory.length);
   selectedRewardList.replaceChildren();
   for (const {reward, earnedWave, effectiveWave} of rewardHistory) {
     let status = "適用済み";
-    if (effectiveWave > wave) status = phase === "lost" ? "未適用" : "ウェーブ" + effectiveWave + "から有効";
-    else if (reward.unlockWave) status = phase === "lost" ? "終了" : "有効";
-    else if (reward.id === "wave-attack") status = effectiveWave === wave && phase === "running" ? "有効" : "終了";
+    if (effectiveWave > wave) status = phase === "lost" ? t("未適用") : t("ウェーブ{0}から有効", effectiveWave);
+    else if (reward.unlockWave) status = t(phase === "lost" ? "終了" : "有効");
+    else if (reward.id === "wave-attack") status = t(effectiveWave === wave && phase === "running" ? "有効" : "終了");
     const entry = document.createElement("li");
-    entry.textContent = "ウェーブ" + earnedWave + "報酬 · " + reward.label + "（" + status + "）";
+    entry.textContent = t("ウェーブ{0}報酬 · {1}（{2}）", earnedWave, rewardLabel(reward), t(status));
     selectedRewardList.append(entry);
   }
 }
@@ -308,14 +317,14 @@ function awardWaveReward() {
     if (reward.unlockWave && !reward.repeatable) reservedRewards.add(reward.id);
   }
   unclaimedRewards.set(wave, options);
-  if (waveRewardsDialog.open) rewardWaveSelect.add(new Option("ウェーブ" + wave, wave));
+  if (waveRewardsDialog.open) rewardWaveSelect.add(new Option(t("ウェーブ{0}", wave), wave));
 }
 
 function renderWaveRewards() {
   const selectedWave = Number(rewardWaveSelect.value);
   rewardWaveSelect.replaceChildren();
   for (const earnedWave of unclaimedRewards.keys()) {
-    rewardWaveSelect.add(new Option("ウェーブ" + earnedWave, earnedWave));
+    rewardWaveSelect.add(new Option(t("ウェーブ{0}", earnedWave), earnedWave));
   }
   if (unclaimedRewards.has(selectedWave)) rewardWaveSelect.value = selectedWave;
   renderRewardOptions();
@@ -330,7 +339,7 @@ function renderRewardOptions() {
     const button = document.createElement("button");
     button.className = "pick";
     button.type = "button";
-    button.textContent = reward.label;
+    button.textContent = rewardLabel(reward);
     button.onclick = () => {
       if (phase === "lost" || unclaimedRewards.get(earnedWave) !== options) return;
       unclaimedRewards.delete(earnedWave);
@@ -343,7 +352,6 @@ function renderRewardOptions() {
       waveRewardsDialog.close();
       refreshRewardButton();
       waveRewardStatus.hidden = false;
-      waveRewardStatus.textContent = "選択した報酬 " + pendingRewards.length + "件はウェーブ" + (wave + 1) + "から有効です。";
     };
     rewardOptions.append(button);
   }
@@ -369,10 +377,11 @@ function applyWaveRewards() {
 }
 
 function note(message) {
-  get("status").textContent = message;
   const history = get("message-history");
   const entry = document.createElement("li");
-  entry.textContent = message;
+  if (Object.hasOwn(englishText, message)) entry.dataset.messageKey = message;
+  entry.textContent = t(message);
+  get("status").textContent = entry.textContent;
   history.prepend(entry);
   if (history.children.length > 20) history.lastElementChild.remove();
 }
@@ -383,7 +392,7 @@ const purchaseRanking = get("purchase-ranking");
 function createRankingStats(type) {
   const row = document.createElement("li");
   const name = document.createElement("span");
-  name.textContent = type.name;
+  name.textContent = t(type.name);
   const value = document.createElement("strong");
   const gauge = document.createElement("div");
   gauge.className = "ranking-gauge";
@@ -392,7 +401,7 @@ function createRankingStats(type) {
   fill.style.backgroundColor = type.color;
   gauge.append(fill);
   row.append(name, value, gauge);
-  return [type, {total: 0, row, value, fill}];
+  return [type, {total: 0, row, name, value, fill}];
 }
 
 const damageByType = new Map(types.filter(type => !type.support).map(createRankingStats));
@@ -401,18 +410,18 @@ let damageRankingDirty = true;
 const choices = types.map((type, index) => {
   const button = document.createElement("button");
   button.className = "pick";
-  button.textContent = type.name;
+  button.textContent = t(type.name);
   const detail = document.createElement("span");
   detail.textContent = type.price + " G";
   const description = document.createElement("span");
   description.className = "shop-description";
-  description.textContent = " · " + type.detail;
+  description.textContent = " · " + t(type.detail);
   detail.append(description);
   button.append(detail);
   if (type.unlockWave) {
     const requirement = document.createElement("span");
     requirement.className = "tower-unlock-requirement";
-    requirement.textContent = unlockRequirement;
+    requirement.textContent = t(unlockRequirement);
     button.append(requirement);
   }
   button.onclick = () => {
@@ -420,7 +429,7 @@ const choices = types.map((type, index) => {
     selected = index;
     selectMergeSource(null);
     refresh();
-    note(type.name + "を配置するマスを選んでください。");
+    note(t("{0}を配置するマスを選んでください。", t(type.name)));
   };
   get("shop").append(button);
   return button;
@@ -450,7 +459,7 @@ function renderTowerRanking(list, stats, suffix = "") {
   const ranked = stats.sort((a, b) => b.total - a.total);
   const highest = ranked[0]?.total ?? 0;
   for (const [index, stats] of ranked.entries()) {
-    stats.value.textContent = Math.round(stats.total).toLocaleString("ja-JP") + suffix;
+    stats.value.textContent = Math.round(stats.total).toLocaleString(gameLanguage) + suffix;
     stats.fill.style.width = (highest ? stats.total / highest * 100 : 0) + "%";
     const current = list.children[index];
     if (current !== stats.row) list.insertBefore(stats.row, current ?? null);
@@ -543,41 +552,39 @@ function killGoldMultiplier(type) {
 
 function towerTooltip(tower, support) {
   const {type, level} = tower;
-  const name = type.name + " Lv." + level;
+  const name = t(type.name) + " Lv." + level;
   const reward = towerRewardByType.get(type);
-  const ability = activeRewards.has(reward?.id) ? [reward.name + " · " + reward.description] : [];
-  if (reward && activeRewards.has(reward.id + "-upgrade")) ability.push("強化 · " + reward.upgradeDescription);
+  const ability = activeRewards.has(reward?.id) ? [t(reward.name) + " · " + t(reward.description)] : [];
+  if (reward && activeRewards.has(reward.id + "-upgrade")) ability.push(t("強化 · {0}", t(reward.upgradeDescription)));
   if (type.support) {
-    return [name, "上下左右の攻撃塔の攻撃力 +" + supportPower(tower) + "%", "最も強い支援のみ適用", ...ability].join("\n");
+    return [name, t("上下左右の攻撃塔の攻撃力 +{0}%", supportPower(tower)), t("最も強い支援のみ適用"), ...ability].join("\n");
   }
   const levelsGained = level - 1;
   const damageMultiplier = towerDamageMultiplier(tower, support);
-  const format = value => value.toLocaleString("ja-JP", {maximumFractionDigits:2});
+  const format = value => value.toLocaleString(gameLanguage, {maximumFractionDigits:2});
   const lines = [
     name,
-    "攻撃力 " + format(type.damage * damageMultiplier),
-    "攻撃間隔 " + format(type.delay) + "秒（毎秒 " + format(1 / type.delay) + "回）",
-    "射程 " + format(type.range) + "マス"
+    t("攻撃力 {0}", format(type.damage * damageMultiplier)),
+    t("攻撃間隔 {0}秒（毎秒 {1}回）", format(type.delay), format(1 / type.delay)),
+    t("射程 {0}マス", format(type.range))
   ];
-  if (support) lines.push("支援塔による攻撃力 +" + support + "%");
+  if (support) lines.push(t("支援塔による攻撃力 +{0}%", support));
   if (type.slow) {
     const {percent, percentPerLevel} = type.slow;
-    lines.push("減速 " + format(percent + percentPerLevel * levelsGained) + "%・" +
-      format(slowDuration(type, levelsGained)) + "秒");
+    lines.push(t("減速 {0}%・{1}秒", format(percent + percentPerLevel * levelsGained), format(slowDuration(type, levelsGained))));
   }
-  if (type.chainRange) lines.push("最大3体に連鎖（次の敵まで" + format(type.chainRange) + "マス・連鎖ごとに威力60%）");
-  if (type.blast) lines.push("爆風 " + format(type.blast.range) + "マス以内の最大" + type.blast.additionalTargets +
-    "体に" + format(type.damage * damageMultiplier * type.blast.damageRatio) + "ダメージ");
-  if (type.poison) lines.push("毒 毎秒" + format(type.poison.damagePerSecond * damageMultiplier) +
-    "ダメージ・" + format(type.poison.duration) + "秒間回復阻害");
+  if (type.chainRange) lines.push(t("最大3体に連鎖（次の敵まで{0}マス・連鎖ごとに威力60%）", format(type.chainRange)));
+  if (type.blast) lines.push(t("爆風 {0}マス以内の最大{1}体に{2}ダメージ", format(type.blast.range),
+    type.blast.additionalTargets, format(type.damage * damageMultiplier * type.blast.damageRatio)));
+  if (type.poison) lines.push(t("毒 毎秒{0}ダメージ・{1}秒間回復阻害",
+    format(type.poison.damagePerSecond * damageMultiplier), format(type.poison.duration)));
   if (type.knockback) {
-    lines.push("押し戻し " + format(knockbackDistance(type, "normal")) + "マス（重装 " +
-      format(knockbackDistance(type, "heavy")) + "・ボス " + format(knockbackDistance(type, "boss")) + "マス）",
-      format(type.knockback.stopDuration) + "秒停止（ボスを除く）");
+    lines.push(t("押し戻し {0}マス（重装 {1}・ボス {2}マス）", format(knockbackDistance(type, "normal")),
+      format(knockbackDistance(type, "heavy")), format(knockbackDistance(type, "boss"))),
+      t("{0}秒停止（ボスを除く）", format(type.knockback.stopDuration)));
   }
-  if (type.sunder) lines.push("被ダメージ +" + format(sunderPercent(type, levelsGained)) +
-    "%・" + format(type.sunder.duration) + "秒");
-  if (type.killGoldMultiplier) lines.push("とどめを刺すと、その敵の撃破ゴールドが約" + format(killGoldMultiplier(type)) + "倍（整数に丸める）");
+  if (type.sunder) lines.push(t("被ダメージ +{0}%・{1}秒", format(sunderPercent(type, levelsGained)), format(type.sunder.duration)));
+  if (type.killGoldMultiplier) lines.push(t("とどめを刺すと、その敵の撃破ゴールドが約{0}倍（整数に丸める）", format(killGoldMultiplier(type))));
   return [...lines, ...ability].join("\n");
 }
 
@@ -594,11 +601,14 @@ function updateSupportPreview() {
 
 function updateTowerDetails() {
   for (const {button, label, tower} of cells) {
-    if (!tower) continue;
+    if (!tower) {
+      button.setAttribute("aria-label", label());
+      continue;
+    }
     const support = tower.type.support ? 0 : receivingSupport(tower);
     button.classList.toggle("supported-tile", support > 0);
     button.title = towerTooltip(tower, support);
-    button.setAttribute("aria-label", label + " " + button.title.replaceAll("\n", "、"));
+    button.setAttribute("aria-label", label() + " " + button.title.replaceAll("\n", gameLanguage === "en" ? ", " : "、"));
   }
   updateSupportPreview();
 }
@@ -609,8 +619,8 @@ function createCell(_, index) {
   const road = path.some(([px,py]) => px === x && py === y);
   const button = document.createElement("button");
   button.className = road ? "tile road" : "tile";
-  button.setAttribute("aria-label", (y + 1) + "行 " + (x + 1) + "列" + (road ? " 道" : ""));
-  const label = button.getAttribute("aria-label");
+  const label = () => t("{0}行 {1}列", y + 1, x + 1) + (road ? t(" 道") : "");
+  button.setAttribute("aria-label", label());
   const cell = {button, road, label, tower:null};
   function showTower(merged = false) {
     const tower = cell.tower;
@@ -666,10 +676,10 @@ function createCell(_, index) {
         if (mergeSource) selectMergeSource(cell);
       } else if (mergeSource === cell) {
         selectMergeSource(null);
-        note("合成の選択を解除しました。");
+        note(t("合成の選択を解除しました。"));
       } else {
         selectMergeSource(cell);
-        note("同じ種類・同じレベルのタワーを選んでください。");
+        note(t("同じ種類・同じレベルのタワーを選んでください。"));
       }
       return;
     }
@@ -677,7 +687,7 @@ function createCell(_, index) {
     const type = types[selected];
     if (!isTowerUnlocked(type)) return;
     if (!isDebugMode() && gold < type.price) {
-      note("資金が足りません。");
+      note(t("資金が足りません。"));
       return;
     }
     if (!isDebugMode()) {
@@ -694,7 +704,7 @@ function createCell(_, index) {
     showTower();
     updateTowerDetails();
     refresh();
-    note(type.name + "を建設しました。");
+    note(t("{0}を建設しました。", t(type.name)));
   };
   tiles.append(button);
   return cell;
@@ -725,18 +735,22 @@ function loadCourse(id) {
   board.dataset.course = id;
   board.style.setProperty("--columns", columns);
   board.style.setProperty("--rows", rows);
-  get("entrance-label").textContent = course.entrance + " · 敵の入口";
-  get("base-label").textContent = course.base + " · 防衛基地";
+  updateGateLabels(course);
   tiles.replaceChildren();
   cells = Array.from({length:columns * rows}, createCell);
   drawTerrain(course.terrain);
   reset();
 }
 
+function updateGateLabels(course) {
+  get("entrance-label").textContent = t("{0} · 敵の入口", t(course.entrance));
+  get("base-label").textContent = t("{0} · 防衛基地", t(course.base));
+}
+
 courseSelect.onchange = () => {
   const id = courseSelect.value;
   if (id === currentCourse) return;
-  if ((wave > 0 || towers.length > 0) && !window.confirm("コースを変更すると、現在の挑戦は終了します。変更しますか？")) {
+  if ((wave > 0 || towers.length > 0) && !window.confirm(t("コースを変更すると、現在の挑戦は終了します。変更しますか？"))) {
     courseSelect.value = currentCourse;
     return;
   }
@@ -774,18 +788,18 @@ function clearTower(cell) {
   button.style.removeProperty("--tower");
   button.removeAttribute("title");
   button.textContent = "";
-  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-label", label());
 }
 
 function mergeTowers(source, target) {
   if (source.tower?.level === maxTowerLevel && target.tower?.level === maxTowerLevel &&
       source.tower.type === target.tower.type) {
-    note("Lv." + maxTowerLevel + " がタワーの最大レベルです。");
+    note(t("Lv.{0} がタワーの最大レベルです。", maxTowerLevel));
     selectMergeSource(null);
     return;
   }
   if (!canMerge(source, target)) {
-    note("同じ種類・同じレベルのタワーを合成できます。");
+    note(t("同じ種類・同じレベルのタワーを合成できます。"));
     return;
   }
   towers = towers.filter(tower => tower !== source.tower);
@@ -794,7 +808,7 @@ function mergeTowers(source, target) {
   target.showTower(true);
   selectMergeSource(null);
   updateTowerDetails();
-  note(target.tower.type.name + "を Lv." + target.tower.level + " に強化しました。");
+  note(t("{0}を Lv.{1} に強化しました。", t(target.tower.type.name), target.tower.level));
 }
 
 const towerUpgradeList = get("tower-upgrades");
@@ -806,7 +820,8 @@ for (const {id} of towerUpgrades) {
   towerUpgradeList.append(button);
 }
 
-for (const {id, label, type} of upgrades) {
+for (const upgrade of upgrades) {
+  const {id, type} = upgrade;
   get(id).onclick = () => {
     if (!isTowerUnlocked(type)) return;
     const cost = permanentCost(progress[id]);
@@ -816,7 +831,7 @@ for (const {id, label, type} of upgrades) {
     progress[id]++;
     saveProgress();
     refresh();
-    note(label + "を強化しました。次の挑戦から有効です。");
+    note(t("{0}を強化しました。次の挑戦から有効です。", upgradeLabel(upgrade)));
   };
 }
 
@@ -831,13 +846,14 @@ function refresh() {
   get("save-warning").hidden = Boolean(cloudAccount) || storageAvailable;
   get("reset-all").disabled = Boolean(cloudAccount);
   get("debug-open").disabled = Boolean(cloudAccount);
-  for (const {id, label, effect, type} of upgrades) {
+  for (const upgrade of upgrades) {
+    const {id, effect, type} = upgrade;
     const button = get(id);
     const cost = permanentCost(progress[id]);
     const locked = !isTowerUnlocked(type);
-    button.textContent = label + " Lv." + progress[id];
+    button.textContent = upgradeLabel(upgrade) + " Lv." + progress[id];
     const description = document.createElement("span");
-    description.textContent = locked ? unlockRequirement : effect + " · " + cost + " C";
+    description.textContent = locked ? t(unlockRequirement) : effect + " · " + cost + " C";
     button.append(description);
     button.disabled = locked || (!isDebugMode() && progress.crystals < cost);
   }
@@ -846,7 +862,7 @@ function refresh() {
   get("wave").textContent = wave + " / ∞";
   updateSpeedButton();
   start.disabled = phase !== "ready";
-  start.textContent = phase === "running" ? "防衛中" : "ウェーブ開始";
+  start.textContent = t(phase === "running" ? "防衛中" : "ウェーブ開始");
   for (const [index, choice] of choices.entries()) {
     const type = types[index];
     const locked = !isTowerUnlocked(type);
@@ -923,12 +939,12 @@ function startWave() {
   renderSelectedRewards();
   refresh();
   updateTowerDetails();
-  note("第" + wave + "ウェーブの敵が接近中。");
+  note(t("第{0}ウェーブの敵が接近中。", wave));
 }
 start.onclick = startWave;
 
 function scheduleNextWave(message = "") {
-  note(message + "2秒後に次のウェーブを開始します。");
+  note(message + t("2秒後に次のウェーブを開始します。"));
   nextWaveTimer = setTimeout(startWave, 2000);
 }
 
@@ -941,11 +957,11 @@ unlockDialog.addEventListener("close", () => {
 autoWaveButton.onclick = () => {
   autoWave = !autoWave;
   autoWaveButton.setAttribute("aria-pressed", autoWave);
-  autoWaveButton.firstElementChild.textContent = autoWave ? "オン" : "オフ";
+  autoWaveButton.firstElementChild.textContent = t(autoWave ? "オン" : "オフ");
   if (!autoWave && nextWaveTimer !== undefined) {
     clearTimeout(nextWaveTimer);
     nextWaveTimer = undefined;
-    note("自動開始をキャンセルしました。");
+    note(t("自動開始をキャンセルしました。"));
   }
 };
 get("reset").onclick = reset;
@@ -966,7 +982,7 @@ async function loadLeaderboard() {
   const entries = get("leaderboard-entries");
   table.hidden = true;
   entries.replaceChildren();
-  status.textContent = "読み込み中…";
+  status.textContent = t("読み込み中…");
   try {
     const response = await fetch("/api/leaderboard?course=" + leaderboardCourse.value, {
       signal:request.signal, cache:"no-store"
@@ -979,9 +995,9 @@ async function loadLeaderboard() {
       for (const value of [rank, username, wave]) row.insertCell().textContent = value;
     }
     table.hidden = !data.entries.length;
-    status.textContent = data.entries.length ? "" : "保存された記録はまだありません。";
+    status.textContent = data.entries.length ? "" : t("保存された記録はまだありません。");
   } catch {
-    if (!request.signal.aborted) status.textContent = "ランキングを読み込めませんでした。";
+    if (!request.signal.aborted) status.textContent = t("ランキングを読み込めませんでした。");
   }
 }
 
@@ -999,7 +1015,7 @@ get("debug-enable").onclick = () => {
   debugBestWaves = {bestWave:50, bestWaveRavine:50};
   debugConfirm.close();
   refresh();
-  note("デバッグモードを有効にしました。");
+  note(t("デバッグモードを有効にしました。"));
 };
 get("reset-upgrades").onclick = () => {
   if (!upgrades.some(({id}) => progress[id] > 0)) return;
@@ -1008,29 +1024,28 @@ get("reset-upgrades").onclick = () => {
     return total + level * (permanentCost(0) + permanentCost(level - 1)) / 2;
   }, 0);
   const refund = totalCost - progress.freeUpgradeCost;
-  if (!window.confirm("永続強化をすべてLv.0に戻し、クリスタルを" + refund +
-      "個返却します。効果の変更は次の挑戦から有効です。リセットしますか？")) return;
+  if (!window.confirm(t("永続強化をすべてLv.0に戻し、クリスタルを{0}個返却します。効果の変更は次の挑戦から有効です。リセットしますか？", refund))) return;
   for (const {id} of upgrades) progress[id] = 0;
   progress.freeUpgradeCost = 0;
   progress.crystals += refund;
   saveProgress();
   refresh();
-  note("永続強化をリセットし、クリスタルを" + refund + "個返却しました。");
+  note(t("永続強化をリセットし、クリスタルを{0}個返却しました。", refund));
 };
 get("reset-all").onclick = () => {
   if (cloudAccount) return;
-  if (!window.confirm("最高ウェーブ、クリスタル、永続強化をすべて消去します。元に戻せません。初期化しますか？")) return;
+  if (!window.confirm(t("最高ウェーブ、クリスタル、永続強化をすべて消去します。元に戻せません。初期化しますか？"))) return;
   try {
     localStorage.removeItem(saveKey);
   } catch {
-    note("保存データを削除できなかったため、初期化を中止しました。");
+    note(t("保存データを削除できなかったため、初期化を中止しました。"));
     return;
   }
   storageAvailable = true;
   Object.assign(progress, initialProgress);
   if (autoWave) autoWaveButton.onclick();
   reset();
-  note("全データを初期化しました。");
+  note(t("全データを初期化しました。"));
 };
 
 const accountDialog = get("account-dialog");
@@ -1065,7 +1080,7 @@ async function accountRequest(method, body) {
 }
 
 function updateAccountControls() {
-  get("open-account").textContent = cloudAccount ? "アカウント" : "ログイン";
+  get("open-account").textContent = t(cloudAccount ? "アカウント" : "ログイン");
   accountForm.hidden = Boolean(cloudAccount) && cloudIssue !== "session_expired";
   get("account-signed-in").hidden = !cloudAccount;
   get("account-username").textContent = cloudAccount?.username ?? "";
@@ -1093,7 +1108,7 @@ function setCloudAccount(data, importedProgress) {
   else loadLocalProgress();
   reset();
   updateAccountControls();
-  showCloudStatus(cloudAccount ? cloudAccount.username + "でログイン中。敗北時にクラウド保存します。" : "");
+  showCloudStatus(cloudAccount ? t("{0}でログイン中。敗北時にクラウド保存します。", cloudAccount.username) : "");
 }
 
 async function restoreCloudSession() {
@@ -1117,7 +1132,7 @@ async function sendCloudSave() {
   cloudSaving = true;
   cloudIssue = "";
   updateAccountControls();
-  showCloudStatus("クラウドに保存中…");
+  showCloudStatus(t("クラウドに保存中…"));
   try {
     while (pendingCloudSave) {
       const snapshot = pendingCloudSave;
@@ -1128,10 +1143,10 @@ async function sendCloudSave() {
       if (pendingCloudSave === snapshot) pendingCloudSave = null;
     }
     accountMessage.textContent = "";
-    showCloudStatus("クラウドに保存しました。");
+    showCloudStatus(t("クラウドに保存しました。"));
   } catch (error) {
     cloudIssue = ["save_conflict", "session_expired", "invalid_save"].includes(error.message) ? error.message : "network";
-    const message = accountErrors[cloudIssue] ?? "クラウドに保存できませんでした。アカウント画面から再試行できます。";
+    const message = t(accountErrors[cloudIssue] ?? "クラウドに保存できませんでした。アカウント画面から再試行できます。");
     accountMessage.textContent = message;
     showCloudStatus(message);
   } finally {
@@ -1154,21 +1169,21 @@ accountForm.onsubmit = async event => {
   const fields = new FormData(accountForm);
   const username = fields.get("username");
   if (cloudAccount && username.toLowerCase() !== cloudAccount.username.toLowerCase()) {
-    accountMessage.textContent = "保存を再開するには同じアカウントでログインしてください。";
+    accountMessage.textContent = t("保存を再開するには同じアカウントでログインしてください。");
     return;
   }
-  if (!cloudAccount && (wave > 0 || towers.length) && !window.confirm("ログインすると現在の挑戦は終了します。続けますか？")) return;
+  if (!cloudAccount && (wave > 0 || towers.length) && !window.confirm(t("ログインすると現在の挑戦は終了します。続けますか？"))) return;
   const localProgress = action === "register" ? {...progress} : null;
   accountBusy = true;
-  accountMessage.textContent = "接続中…";
+  accountMessage.textContent = t("接続中…");
   updateAccountControls();
   try {
     const data = await accountRequest("POST", {action, username, password:fields.get("password")});
     if (cloudAccount && cloudIssue === "session_expired") {
       cloudIssue = data.version === cloudAccount.version ? "" : "save_conflict";
       if (cloudIssue) {
-        accountMessage.textContent = accountErrors[cloudIssue];
-        showCloudStatus(accountErrors[cloudIssue]);
+        accountMessage.textContent = t(accountErrors[cloudIssue]);
+        showCloudStatus(t(accountErrors[cloudIssue]));
       } else {
         accountMessage.textContent = "";
         accountDialog.close();
@@ -1179,7 +1194,7 @@ accountForm.onsubmit = async event => {
       accountDialog.close();
     }
   } catch (error) {
-    accountMessage.textContent = accountErrors[error.message] ?? "ログインサービスに接続できませんでした。";
+    accountMessage.textContent = t(accountErrors[error.message] ?? "ログインサービスに接続できませんでした。");
   } finally {
     accountForm.elements.password.value = "";
     accountBusy = false;
@@ -1190,7 +1205,7 @@ accountForm.onsubmit = async event => {
 
 get("cloud-reload").onclick = async () => {
   if (accountBusy || cloudSaving ||
-      !window.confirm("クラウドの進行を読み込みます。この端末でまだ保存していない進行と現在の挑戦は失われます。")) return;
+      !window.confirm(t("クラウドの進行を読み込みます。この端末でまだ保存していない進行と現在の挑戦は失われます。"))) return;
   accountBusy = true;
   updateAccountControls();
   try {
@@ -1201,7 +1216,7 @@ get("cloud-reload").onclick = async () => {
     accountDialog.close();
   } catch (error) {
     if (error.message === "session_expired") cloudIssue = "session_expired";
-    accountMessage.textContent = accountErrors[error.message] ?? "クラウドの進行を読み込めませんでした。";
+    accountMessage.textContent = t(accountErrors[error.message] ?? "クラウドの進行を読み込めませんでした。");
   } finally {
     accountBusy = false;
     updateAccountControls();
@@ -1210,7 +1225,7 @@ get("cloud-reload").onclick = async () => {
 
 get("account-logout").onclick = async () => {
   if (accountBusy || cloudSaving ||
-      !window.confirm("ログアウトしますか？ 敗北時の保存以降に変更した進行は反映されません。")) return;
+      !window.confirm(t("ログアウトしますか？ 敗北時の保存以降に変更した進行は反映されません。"))) return;
   accountBusy = true;
   updateAccountControls();
   try {
@@ -1220,7 +1235,7 @@ get("account-logout").onclick = async () => {
     accountMessage.textContent = "";
     accountDialog.close();
   } catch {
-    accountMessage.textContent = "ログアウトできませんでした。接続を確認して再試行してください。";
+    accountMessage.textContent = t("ログアウトできませんでした。接続を確認して再試行してください。");
   } finally {
     accountBusy = false;
     updateAccountControls();
@@ -1281,18 +1296,18 @@ function spawn(healer, splitFrom, splitProgress = 0) {
     positionEnemy(enemy);
     el.style.setProperty("--hp", "100%");
   }
-  if (boss) note("第" + wave + "ウェーブの" + (ravine ? "巨晶核" : "ボス") + "が出現しました。");
+  if (boss) note(t("第{0}ウェーブの{1}が出現しました。", wave, t(ravine ? "巨晶核" : "ボス")));
   if (metal) {
     const hpBadge = document.createElement("span");
     hpBadge.className = "metal-hp";
     hpBadge.textContent = hp;
     el.append(hpBadge);
     enemy.hpBadge = hpBadge;
-    note("メタル敵が出現しました。破甲が効いている間は通常どおりダメージが通ります。");
+    note(t("メタル敵が出現しました。破甲が効いている間は通常どおりダメージが通ります。"));
   }
   if (treasure) {
     showSparklePulse(x, y, "treasure-flash");
-    note("宝運びが出現しました。倒すと" + treasureReward + " Gを獲得できます。");
+    note(t("宝運びが出現しました。倒すと{0} Gを獲得できます。", treasureReward));
   }
 }
 
@@ -1792,7 +1807,7 @@ function update(dt) {
       return true;
     }
     gold += enemy.reward;
-    if (enemy.treasure) note("宝運びを撃破。 " + enemy.reward + " Gを獲得しました。");
+    if (enemy.treasure) note(t("宝運びを撃破。 {0} Gを獲得しました。", enemy.reward));
     kills++;
     if (enemy.boss) burstBoss(enemy);
     if (enemy.splitter) defeatedSlimes.push(enemy);
@@ -1833,7 +1848,7 @@ function update(dt) {
     renderSelectedRewards();
     if (waveRewardsDialog.open) waveRewardsDialog.close();
     waveRewardStatus.hidden = true;
-    note("基地が陥落しました。ゴールドが初期値に戻りました。リセットで再挑戦できます。");
+    note(t("基地が陥落しました。ゴールドが初期値に戻りました。リセットで再挑戦できます。"));
     get("defeat-wave").textContent = wave;
     get("defeat-best").textContent = getBestWave() || "—";
     defeat.showModal();
@@ -1850,11 +1865,12 @@ function update(dt) {
     progress.crystals += crystalReward;
     const unlocked = recordWaveClear();
     if (wave % 5 === 0) awardWaveReward();
-    const rewardMessage = "ウェーブ突破。防衛報酬 " + clearGold + " G と " + crystalReward + " C を獲得しました。" +
-      (recovered ? " 基地HPが1回復しました。" : "");
+    const rewardMessage = t("ウェーブ突破。防衛報酬 {0} G と {1} C を獲得しました。", clearGold, crystalReward) +
+      (recovered ? t(" 基地HPが1回復しました。") : "");
     if (unlocked.length > 0) {
       note(rewardMessage);
-      get("tower-unlock-description").textContent = unlocked.map(type => type.name).join("、") + "を建設できるようになりました。";
+      get("tower-unlock-description").textContent = t("{0}を建設できるようになりました。",
+        unlocked.map(type => t(type.name)).join(gameLanguage === "en" ? ", " : "、"));
       unlockDialog.showModal();
     } else if (autoWave) {
       scheduleNextWave(rewardMessage + " ");
@@ -1868,6 +1884,36 @@ function update(dt) {
 }
 
 loadCourse(currentCourse);
+get("game-language").onchange = event => {
+  gameLanguage = event.target.value === "en" ? "en" : "ja";
+  try {
+    localStorage.setItem(languageKey, gameLanguage);
+  } catch {
+    // The selected language still applies to the current page.
+  }
+  applyLanguage();
+  const history = get("message-history");
+  for (const entry of history.children) {
+    if (entry.dataset.messageKey) entry.textContent = t(entry.dataset.messageKey);
+  }
+  if (history.firstElementChild) get("status").textContent = history.firstElementChild.textContent;
+  updateGateLabels(courses[currentCourse]);
+  autoWaveButton.firstElementChild.textContent = t(autoWave ? "オン" : "オフ");
+  for (const [index, choice] of choices.entries()) {
+    const type = types[index];
+    choice.firstChild.data = t(type.name);
+    choice.querySelector(".shop-description").textContent = " · " + t(type.detail);
+    const requirement = choice.querySelector(".tower-unlock-requirement");
+    if (requirement) requirement.textContent = t(unlockRequirement);
+  }
+  for (const ranking of [damageByType, purchasesByType]) {
+    for (const [type, stats] of ranking) stats.name.textContent = t(type.name);
+  }
+  renderSelectedRewards();
+  updateTowerDetails();
+  updateAccountControls();
+  refresh();
+};
 restoreCloudSession();
 let previous;
 function frame(now) {
