@@ -1131,7 +1131,7 @@ async function accountRequest(method, body) {
 }
 
 function updateAccountControls() {
-  get("open-account").textContent = t(cloudAccount ? "アカウント" : "ログイン");
+  get("open-account").textContent = t(cloudAccount ? "アカウント" : "ログイン・新規登録");
   accountForm.hidden = Boolean(cloudAccount) && cloudIssue !== "session_expired";
   get("account-signed-in").hidden = !cloudAccount;
   get("account-username").textContent = cloudAccount?.username ?? "";
@@ -1159,14 +1159,16 @@ function renderCloudStatus() {
   cloudStatus.textContent = message;
 }
 
-function setCloudAccount(data, importedProgress) {
+function setCloudAccount(data, keepCurrentRun = false) {
   cloudAccount = data?.username ? {username:data.username, version:data.version} : null;
   pendingCloudSave = null;
   cloudIssue = "";
-  debugBestWaves = null;
-  if (cloudAccount) loadProgress(data.progress ?? importedProgress);
-  else loadLocalProgress();
-  reset();
+  if (!keepCurrentRun) {
+    debugBestWaves = null;
+    if (cloudAccount) loadProgress(data.progress);
+    else loadLocalProgress();
+    reset();
+  }
   updateAccountControls();
   if (cloudAccount) showCloudStatus("{0}でログイン中。敗北時にクラウド保存します。", cloudAccount.username);
   else showCloudStatus();
@@ -1235,8 +1237,8 @@ accountForm.onsubmit = async event => {
     accountMessage.textContent = t("保存を再開するには同じアカウントでログインしてください。");
     return;
   }
-  if (!cloudAccount && (wave > 0 || towers.length) && !window.confirm(t("ログインすると現在の挑戦は終了します。続けますか？"))) return;
-  const localProgress = action === "register" ? {...progress} : null;
+  const registering = action === "register";
+  if (!registering && !cloudAccount && (wave > 0 || towers.length) && !window.confirm(t("ログインすると現在の挑戦は終了します。続けますか？"))) return;
   accountBusy = true;
   accountMessage.textContent = t("接続中…");
   updateAccountControls();
@@ -1252,7 +1254,9 @@ accountForm.onsubmit = async event => {
         accountDialog.close();
       }
     } else {
-      setCloudAccount(data, localProgress);
+      const keepCurrentRun = registering && data.progress == null;
+      setCloudAccount(data, keepCurrentRun);
+      if (keepCurrentRun) queueCloudSave();
       accountMessage.textContent = "";
       accountDialog.close();
     }
@@ -2049,7 +2053,7 @@ get("game-language").onchange = event => {
 restoreCloudSession();
 let previous;
 function frame(now) {
-  if (previous !== undefined) {
+  if (previous !== undefined && !accountDialog.open && !accountBusy) {
     const dt = Math.min(.05, (now - previous) / 1000);
     for (let step = 0; step < gameSpeed; step++) update(dt);
   }

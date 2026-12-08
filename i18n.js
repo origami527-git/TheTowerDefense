@@ -1,6 +1,7 @@
 const englishText = {
   "翠の砦":"Jade Fortress",
   "ログイン":"Log in",
+  "ログイン・新規登録":"Log in or sign up",
   "ランキング":"Leaderboard",
   "遊び方":"How to play",
   "リセット":"Reset run",
@@ -51,7 +52,7 @@ const englishText = {
   "半角英数字・アンダースコア、3〜24文字":"3–24 characters. Use letters A–Z, digits, or underscores.",
   "パスワード":"Password",
   "新規登録":"Create account",
-  "新規登録すると、この端末の進行を引き継ぎます。":"Creating an account carries over your progress from this device.",
+  "新規登録すると、ゲストの進捗を保存し、対戦の続きから遊べます。":"Sign up to save your guest progress and continue your current run.",
   "クラウド保存を再試行":"Retry cloud save",
   "今すぐ保存":"Save now",
   "クラウドの進行を読み込む":"Load cloud progress",
