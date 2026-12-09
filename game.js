@@ -150,6 +150,7 @@ let hoveredCell = null;
 let focusedCell = null;
 let supportPreview = [];
 const get = id => document.getElementById(id);
+const placementLevel = get("placement-level");
 const resourceDisplays = ["gold", "crystals"].map(id => {
   const original = get(id);
   const floating = get("floating-" + id);
@@ -438,12 +439,17 @@ function createRankingStats(type) {
 const damageByType = new Map(types.filter(type => !type.support).map(createRankingStats));
 const purchasesByType = new Map(types.map(createRankingStats));
 let damageRankingDirty = true;
+function towerPlacementCost(type, level) {
+  return type.price * 2 ** (level - 1);
+}
+
 const choices = types.map((type, index) => {
   const button = document.createElement("button");
   button.className = "pick";
   button.textContent = t(type.name);
   const detail = document.createElement("span");
-  detail.textContent = type.price + " G";
+  const price = document.createTextNode("");
+  detail.append(price);
   const description = document.createElement("span");
   description.className = "shop-description";
   description.textContent = " · " + t(type.detail);
@@ -463,8 +469,10 @@ const choices = types.map((type, index) => {
     note(t("{0}を配置するマスを選んでください。", t(type.name)));
   };
   get("shop").append(button);
-  return button;
+  return {button, price};
 });
+
+placementLevel.addEventListener("change", refresh);
 
 function resetDamageTotals() {
   for (const stats of damageByType.values()) {
@@ -735,16 +743,18 @@ function createCell(_, index) {
     selectMergeSource(null);
     const type = types[selected];
     if (!isTowerUnlocked(type)) return;
-    if (!isDebugMode() && gold < type.price) {
+    const level = Number(placementLevel.value);
+    const cost = towerPlacementCost(type, level);
+    if (!isDebugMode() && gold < cost) {
       note(t("資金が足りません。"));
       return;
     }
     if (!isDebugMode()) {
-      gold -= type.price;
-      purchasesByType.get(type).total += type.price;
+      gold -= cost;
+      purchasesByType.get(type).total += cost;
       renderPurchaseRanking();
     }
-    cell.tower = {x,y,type,cooldown:0,level:1};
+    cell.tower = {x,y,type,cooldown:0,level};
     towers.push(cell.tower);
     damageRankingDirty = true;
     button.classList.add("built");
@@ -885,6 +895,13 @@ for (const upgrade of upgrades) {
 }
 
 function refresh() {
+  const debugMode = isDebugMode();
+  const levelThreeAvailable = debugMode || wave >= 200;
+  const levelFiveAvailable = debugMode || wave >= 300;
+  get("placement-level-control").hidden = !levelThreeAvailable;
+  placementLevel.options[1].hidden = placementLevel.options[1].disabled = !levelThreeAvailable;
+  placementLevel.options[2].hidden = placementLevel.options[2].disabled = !levelFiveAvailable;
+  if (placementLevel.selectedOptions[0].disabled) placementLevel.value = "1";
   refreshRewardButton();
   get("reset-upgrades").disabled = !upgrades.some(({id}) => progress[id] > 0);
   const balances = isDebugMode() ? ["∞ G", "∞ C"] : [gold + " G", progress.crystals + " C"];
@@ -912,7 +929,8 @@ function refresh() {
   updateSpeedButton();
   start.disabled = phase !== "ready";
   start.textContent = t(phase === "running" ? "防衛中" : "ウェーブ開始");
-  for (const [index, choice] of choices.entries()) {
+  for (const [index, {button: choice, price}] of choices.entries()) {
+    price.data = towerPlacementCost(types[index], Number(placementLevel.value)) + " G";
     const type = types[index];
     const locked = !isTowerUnlocked(type);
     choice.setAttribute("aria-pressed", index === selected);
@@ -2035,7 +2053,7 @@ get("game-language").onchange = event => {
   if (history.firstElementChild) get("status").textContent = history.firstElementChild.textContent;
   updateGateLabels(courses[currentCourse]);
   autoWaveButton.firstElementChild.textContent = t(autoWave ? "オン" : "オフ");
-  for (const [index, choice] of choices.entries()) {
+  for (const [index, {button: choice}] of choices.entries()) {
     const type = types[index];
     choice.firstChild.data = t(type.name);
     choice.querySelector(".shop-description").textContent = " · " + t(type.detail);

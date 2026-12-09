@@ -21,6 +21,7 @@ const englishText = {
   "晶石峡谷":"Crystal Ravine",
   "盤面":"Board",
   "ウェーブ操作":"Wave controls",
+  "設置レベル":"Placement level",
   "ウェーブ開始":"Start wave",
   "防衛中":"Wave in progress",
   "早送り":"Fast-forward",
