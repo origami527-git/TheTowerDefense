@@ -24,6 +24,8 @@ const englishText = {
   "設置レベル":"Placement level",
   "ウェーブ開始":"Start wave",
   "防衛中":"Wave in progress",
+  "効果音オン":"Sound on",
+  "効果音オフ":"Sound off",
   "早送り":"Fast-forward",
   "自動で次へ":"Auto-start",
   "オン":"On",
