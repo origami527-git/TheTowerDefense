@@ -20,46 +20,61 @@ let cells = [];
 function drawTerrain(colors = ["#2e5140", "#2a4b3b", "#3c6349", "#487453", "#594638", "#b18a5d", "#d0a776", "#99734f"]) {
   const [groundLight, groundDark, fleck, fleckLight, roadEdge, roadFill, roadLight, roadDark] = colors;
   const terrain = document.getElementById("terrain");
-  const size = 16;
+  const size = 32;
   terrain.width = columns * size;
   terrain.height = rows * size;
-  const context = terrain.getContext("2d");
-  const road = new Set(path.map(([x, y]) => x + "," + y));
-  const fill = (color, x, y, width, height) => {
-    context.fillStyle = color;
-    context.fillRect(x, y, width, height);
-  };
+  const ctx = terrain.getContext("2d");
+  function fill(color, x, y, w, h) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
 
+  let seed = columns * 137 + rows;
+  function randomInt(limit) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.floor(seed / 4294967296 * limit);
+  }
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < columns; x++) {
-      const left = x * size;
-      const top = y * size;
+      const left = x * size, top = y * size;
       fill((x + y) % 2 ? groundLight : groundDark, left, top, size, size);
-      for (let tuft = 0; tuft < 4; tuft++) {
-        const px = left + 1 + (x * 7 + y * 3 + tuft * 11) % 13;
-        const py = top + 2 + (x * 5 + y * 11 + tuft * 7) % 12;
-        fill(fleck, px, py, 2, 1);
-        fill(fleckLight, px + 1, py - 1, 1, 1);
+      for (let i = 0; i < 6; i++) {
+        const px = left + 2 + randomInt(26), py = top + 3 + randomInt(27);
+        fill(fleck, px, py, 2 + randomInt(2), 1);
+        if (i >= 2) continue;
+        if (currentCourse === "ravine") {
+          fill(fleck, px, py - 1, 4, 2);
+          fill(fleckLight, px + 1, py - 2, 2, 1);
+        } else {
+          fill(fleckLight, px + 1, py - 2, 1, 2);
+          fill(fleck, px + 3, py - 1, 1, 1);
+        }
       }
     }
   }
 
-  for (const [color, inset] of [[roadEdge, 2], [roadFill, 3]]) {
-    for (const [x, y] of path) {
-      const left = x * size;
-      const top = y * size;
-      const startX = x === 0 || road.has((x - 1) + "," + y) ? 0 : inset;
-      const endX = x === columns - 1 || road.has((x + 1) + "," + y) ? size : size - inset;
-      const startY = y === 0 || road.has(x + "," + (y - 1)) ? 0 : inset;
-      const endY = y === rows - 1 || road.has(x + "," + (y + 1)) ? size : size - inset;
-      const lane = size - 2 * inset;
-      fill(color, left + startX, top + inset, endX - startX, lane);
-      fill(color, left + inset, top + startY, lane, endY - startY);
+  // Stamp overlapping squares along each segment for crisp, connected corners.
+  const vertical = currentCourse === "portrait";
+  const route = path.map(([x, y]) => [(x + .5) * size, (y + .5) * size]);
+  route.unshift(vertical ? [route[0][0], 0] : [0, route[0][1]]);
+  const last = route[route.length - 1];
+  route.push(vertical ? [last[0], terrain.height] : [terrain.width, last[1]]);
+  for (const [radius, color] of [[12, roadEdge], [11, roadDark], [10, roadFill]]) {
+    for (let i = 1; i < route.length; i++) {
+      const [x, y] = route[i - 1], [u, v] = route[i];
+      fill(color, Math.min(x, u) - radius, Math.min(y, v) - radius,
+        Math.abs(u - x) + radius * 2, Math.abs(v - y) + radius * 2);
     }
   }
+  // Scattered stone edges leave most of the road quiet behind enemies.
   for (const [x, y] of path) {
-    fill(roadLight, x * size + 4 + (x * 3 + y) % 6, y * size + 5, 2, 1);
-    fill(roadDark, x * size + 6 + (x + y) % 4, y * size + 10, 1, 1);
+    for (let i = 0; i < 3; i++) {
+      const px = x * size + 7 + randomInt(13), py = y * size + 8 + i * 6;
+      const w = 3 + randomInt(4);
+      fill(roadLight, px, py, w - 1, 1);
+      fill(roadDark, px + 1, py + 3, w, 1);
+      fill(roadDark, px + w, py + 1, 1, 2);
+    }
   }
 }
 const types = [
@@ -349,7 +364,22 @@ function awardWaveReward() {
     if (reward.unlockWave && !reward.repeatable) reservedRewards.add(reward.id);
   }
   unclaimedRewards.set(wave, options);
+  showRewardToast(t("ウェーブ{0}突破！ 報酬を選べます", wave));
   if (waveRewardsDialog.open) rewardWaveSelect.add(new Option(t("ウェーブ{0}", wave), wave));
+}
+
+const rewardToast = get("reward-toast");
+let rewardToastTimer;
+
+function showRewardToast(title, detail) {
+  clearTimeout(rewardToastTimer);
+  const card = document.createElement("div");
+  const heading = document.createElement("strong");
+  heading.textContent = "★ " + title;
+  card.append(heading);
+  if (detail) card.append(detail);
+  rewardToast.replaceChildren(card);
+  rewardToastTimer = setTimeout(() => rewardToast.replaceChildren(), 4000);
 }
 
 function renderWaveRewards() {
@@ -382,6 +412,7 @@ function renderRewardOptions() {
       rewardHistory.unshift({reward, earnedWave, effectiveWave:wave + 1});
       renderSelectedRewards();
       waveRewardsDialog.close();
+      showRewardToast(t("ウェーブ{0}の報酬を獲得！", earnedWave), rewardLabel(reward));
       refreshRewardButton();
       waveRewardStatus.hidden = false;
     };
@@ -676,7 +707,17 @@ function createCell(_, index) {
   const road = path.some(([px,py]) => px === x && py === y);
   const button = document.createElement("button");
   button.className = road ? "tile road" : "tile";
-  const label = () => t("{0}行 {1}列", y + 1, x + 1) + (road ? t(" 道") : "");
+  const [baseX, baseY] = path[path.length - 1];
+  const isBase = x === baseX && y === baseY;
+  if (isBase) button.classList.add("defense-base");
+  const [entryX, entryY] = path[0];
+  const isEntrance = x === entryX && y === entryY;
+  if (isEntrance) button.classList.add("enemy-gate");
+  const label = () => {
+    if (isEntrance) return t("{0} · 敵の入口", t(courses[currentCourse].entrance));
+    if (isBase) return t("{0} · 防衛基地", t(courses[currentCourse].base));
+    return t("{0}行 {1}列", y + 1, x + 1) + (road ? t(" 道") : "");
+  };
   button.setAttribute("aria-label", label());
   const cell = {button, road, label, tower:null};
   function showTower(merged = false) {
@@ -1131,6 +1172,44 @@ const account = createAccountController({
   hasActiveRun: () => wave > 0 || towers.length > 0
 });
 
+// Scale2x preserves the sprite palette. Clamp neighbours to each square frame.
+function scaleBossPixels(src, width, frameSize) {
+  const dst = new Uint32Array(src.length * 4);
+  for (let i = 0; i < src.length; i++) {
+    const x = i % frameSize, y = Math.floor(i / width) % frameSize;
+    const center = src[i];
+    const up = y ? src[i - width] : center;
+    const down = y < frameSize - 1 ? src[i + width] : center;
+    const left = x ? src[i - 1] : center;
+    const right = x < frameSize - 1 ? src[i + 1] : center;
+    const j = Math.floor(i / width) * width * 4 + (i % width) * 2;
+    const corner = up !== down && left !== right;
+    dst[j] = corner && left === up ? left : center;
+    dst[j + 1] = corner && right === up ? right : center;
+    dst[j + width * 2] = corner && left === down ? left : center;
+    dst[j + width * 2 + 1] = corner && right === down ? right : center;
+  }
+  return dst;
+}
+
+let bossFrames;
+function renderBossFrames() {
+  return Promise.all(["idle", "walk"].map(async (pose, index) => {
+    const image = new Image();
+    image.src = "enemies/boss-" + pose + ".png";
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    const size = canvas.width = canvas.height = image.naturalWidth;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, size, size);
+    const scaled = scaleBossPixels(new Uint32Array(pixels.data.buffer), size, size / (index + 1));
+    canvas.width = canvas.height = size * 2;
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(scaled.buffer), canvas.width), 0, 0);
+    return canvas.toDataURL();
+  })).catch(() => null); // Local file previews may block canvas reads.
+}
+
 function spawn(healer, splitFrom, splitProgress = 0) {
   const ravine = currentCourse === "ravine";
   const scheduled = !healer && !splitFrom;
@@ -1160,6 +1239,14 @@ function spawn(healer, splitFrom, splitProgress = 0) {
   body.className = "enemy-body";
   if (!usesRavineSprite) body.style.setProperty("--walk-sheet", 'url("enemies/' + variant + '-walk.png")');
   body.append(sprite);
+  if (boss && !ravine) {
+    bossFrames ??= renderBossFrames();
+    bossFrames.then(frames => {
+      if (!frames) return;
+      sprite.src = frames[0];
+      body.style.setProperty("--walk-sheet", 'url("' + frames[1] + '")');
+    });
+  }
   if (healer) {
     const castSprite = document.createElement("img");
     castSprite.className = "enemy-sprite enemy-cast-sprite";
@@ -1752,12 +1839,15 @@ function update(dt) {
   }
   let kills = 0;
   const defeatedSlimes = [];
+  const lifeBeforeHits = life;
+  let bossHit = false;
   enemies = enemies.filter(enemy => {
     if (enemy.hp > 0) {
       const hits = Math.floor((enemy.baseAttackTime ?? 0) + 1e-9);
       if (hits > 0) {
         enemy.baseAttackTime = Math.max(0, enemy.baseAttackTime - hits);
         life = Math.max(0, life - hits * (enemy.boss ? 3 : 1));
+        if (enemy.boss) bossHit = true;
         changed = true;
       }
       enemy.el.style.setProperty("--hp", (enemy.hp / enemy.maxHp * 100) + "%");
@@ -1780,6 +1870,10 @@ function update(dt) {
     changed = true;
     return false;
   });
+  if (life < lifeBeforeHits) {
+    const danger = maxLife * .2;
+    towerAudio.baseHit(bossHit, life > 0 && life <= danger && lifeBeforeHits > danger);
+  }
   for (const slime of defeatedSlimes) {
     const spacing = .4;
     const center = Math.max(spacing, Math.min(path.length - 1 - spacing, slime.progress));
@@ -1842,6 +1936,23 @@ function update(dt) {
 }
 
 loadCourse(currentCourse);
+const headerMenu = get("header-menu");
+document.addEventListener("click", event => {
+  if (headerMenu.open && !headerMenu.contains(event.target)) headerMenu.open = false;
+});
+headerMenu.addEventListener("keydown", event => {
+  if (event.key === "Escape" && headerMenu.open) {
+    headerMenu.open = false;
+    headerMenu.querySelector("summary").focus();
+  }
+});
+headerMenu.addEventListener("click", event => {
+  if (event.target.closest("button")) {
+    headerMenu.open = false;
+    headerMenu.querySelector("summary").focus();
+  }
+}, true);
+
 get("game-language").onchange = event => {
   gameLanguage = event.target.value === "en" ? "en" : "ja";
   try {

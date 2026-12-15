@@ -2,6 +2,10 @@ function createTowerAudio(button, t) {
   const AudioContext = window.AudioContext ?? window.webkitAudioContext;
   const preferenceKey = "tower-defense-sound";
   const tones = {
+    impact: {wave:"triangle", start:225, end:63, duration:.24, volume:.29},
+    bossImpact: {wave:"triangle", start:155, end:35, duration:.55, volume:.38},
+    crack: {wave:"sawtooth", start:485, end:92, duration:.055, volume:.085},
+    warning: {wave:"sine", start:760, end:620, duration:.17, volume:.17},
     build: {wave:"sine", start:320, end:620, duration:.13, volume:.15},
     merge: {wave:"triangle", start:420, end:880, duration:.18, volume:.12},
     shot: {wave:"triangle", start:350, end:140, duration:.065, volume:.085},
@@ -19,6 +23,7 @@ function createTowerAudio(button, t) {
   let output;
   let resuming;
   let nextShot = 0;
+  let nextImpact = 0;
 
   function unlock() {
     if (!enabled || !AudioContext) return;
@@ -56,15 +61,15 @@ function createTowerAudio(button, t) {
   render();
   document.addEventListener("click", unlock, true);
 
-  function play(name, isShot = false) {
+  function play(name, isShot = false, delay = 0) {
     if (!enabled) return;
     if (context?.state !== "running") {
       if (!isShot && resuming) void resuming.then(() => {
-        if (context.state === "running") play(name);
+        if (context.state === "running") play(name, false, delay);
       });
       return;
     }
-    const now = context.currentTime;
+    const now = context.currentTime + delay;
     if (isShot && now < nextShot) return;
     if (isShot) nextShot = now + .085;
 
@@ -92,6 +97,18 @@ function createTowerAudio(button, t) {
     render,
     build: () => play("build"),
     merge: () => play("merge"),
+    baseHit(boss, warn) {
+      const now = context?.currentTime ?? 0;
+      if (boss || now >= nextImpact) {
+        nextImpact = now + .12;
+        play("crack");
+        play(boss ? "bossImpact" : "impact");
+      }
+      if (warn) {
+        play("warning", false, .15);
+        play("warning", false, .36);
+      }
+    },
     fire(type) {
       play(type.projectileSpeed ? "cannon" : type.chainRange ? "lightning" : "shot", true);
     }

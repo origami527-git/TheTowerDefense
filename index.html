@@ -9,6 +9,7 @@
   crossorigin="anonymous"></script>
 <script src="i18n.js" defer></script>
 <script src="account.js" defer></script>
+<script src="inquiries.js" defer></script>
 <script src="tower-audio.js" defer></script>
 <script src="game.js" defer></script>
 </head>
@@ -17,12 +18,18 @@
 <header>
 <div><p class="eyebrow">TOWER DEFENSE</p><h1><button id="debug-open" type="button" aria-haspopup="dialog">翠の砦</button></h1></div>
 <div class="header-actions">
-<select id="game-language" aria-label="言語"><option value="ja" lang="ja">日本語</option><option value="en" lang="en">English</option></select>
 <button id="tower-sound" class="quiet" type="button" aria-pressed="true">効果音オン</button>
+<button id="reset" class="quiet" type="button">リセット</button>
+<details id="header-menu">
+<summary class="quiet">メニュー</summary>
+<div class="menu-panel">
 <button id="open-account" class="quiet" type="button" aria-haspopup="dialog">ログイン・新規登録</button>
 <button id="open-leaderboard" class="quiet" type="button" aria-haspopup="dialog">ランキング</button>
 <button id="open-manual" class="quiet" type="button" aria-haspopup="dialog">遊び方</button>
-<button id="reset" class="quiet" type="button">リセット</button>
+<button id="open-inquiry" class="quiet" type="button" aria-haspopup="dialog">お問い合わせ</button>
+<label>言語<select id="game-language" aria-label="言語"><option value="ja" lang="ja">日本語</option><option value="en" lang="en">English</option></select></label>
+</div>
+</details>
 </div>
 </header>
 <p id="cloud-status" class="hint" role="status" hidden></p>
@@ -110,6 +117,31 @@
 </aside>
 </div>
 </main>
+<dialog id="inquiry-dialog" aria-labelledby="inquiry-title">
+  <h2 id="inquiry-title">お問い合わせ</h2>
+  <form id="inquiry-form">
+    <fieldset>
+      <label>お問い合わせ種別
+        <select name="category">
+          <option value="bug">不具合</option>
+          <option value="idea">要望</option>
+          <option value="other">その他</option>
+        </select>
+      </label>
+      <label>返信先メールアドレス（任意）
+        <input type="email" name="email" autocomplete="email" maxlength="254" pattern=".+@.+\..+">
+      </label>
+      <label>件名<input name="subject" required maxlength="115" pattern=".*\S.*"></label>
+      <label>本文<textarea name="message" required maxlength="4000" rows="5"></textarea></label>
+      <small>パスワードは記入しないでください。ログイン中はユーザーIDも送信されます。</small>
+    </fieldset>
+  </form>
+  <p id="inquiry-status" role="status"></p>
+  <div class="account-actions">
+    <button type="button" class="quiet" id="close-inquiry">閉じる</button>
+    <button type="submit" form="inquiry-form" id="send-inquiry">送信する</button>
+  </div>
+</dialog>
 <dialog id="leaderboard-dialog" aria-labelledby="leaderboard-title">
   <h2 id="leaderboard-title">最高ウェーブランキング</h2>
   <p class="hint">敗北時にクラウドへ保存された記録の上位20件です。</p>
@@ -164,6 +196,7 @@
   <p>敵を累計10体倒すごとに1個、ウェーブ突破時にはウェーブ番号の10分の1（切り捨て、最低1個）のクリスタルを獲得します。永続強化は次の挑戦から有効です。「永続強化をリセット」で支払ったクリスタルを返却できます。</p>
   <form method="dialog"><button class="quiet" type="submit" autofocus>閉じる</button></form>
 </dialog>
+<div id="reward-toast" role="status" aria-atomic="true"></div>
 <dialog id="wave-rewards" aria-labelledby="wave-rewards-title">
   <h2 id="wave-rewards-title">ウェーブ突破報酬</h2>
   <p class="hint">選んだ効果は次のウェーブ開始時に反映されます。</p>
