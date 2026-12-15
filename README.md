@@ -1,4 +1,7 @@
-# 『翠の砦』作品紹介
+# 『翠の砦』作品紹介レジュメ
+
+以下のURLからブラウザで『翠の砦』を遊べます。  
+[https://thetowerdefense.pages.dev/](https://thetowerdefense.pages.dev/)
 
 **ジャンル**　ブラウザで遊べるタワーディフェンス  
 **使用技術**　HTML・CSS・JavaScript
