@@ -145,7 +145,7 @@ const englishText = {
   "基礎攻撃力":"Base damage",
   "初期資金":"Starting gold",
   "ウェーブを進めてアンロック":"Clear more waves to unlock",
-  "記録挑戦中は1×固定":"Record attempts run at 1× speed",
+  "10×はクリア済みの100ウェーブ区切りまで":"10× is available up to the last cleared 100-wave milestone",
   "5×はクリア済みの50ウェーブ区切りまで":"5× is available up to the last cleared 50-wave milestone",
   "追い撃ち":"Follow-up Shot",
   "同じ敵に5回連続で命中すると追加弾を1発撃つ":"Fire an extra shot after five consecutive hits on the same enemy",

@@ -200,32 +200,29 @@ const defeat = get("defeat");
 const unlockDialog = get("tower-unlock");
 const autoWaveButton = get("auto-wave");
 const fastForwardButton = get("fast-forward");
-const fastForwardCheckpointSize = 50;
+const gameSpeeds = [1, 2, 5, 10];
 let gameSpeed = 1;
 fastForwardButton.onclick = () => {
-  if (fastForwardButton.disabled) return;
-  if (gameSpeed === 1) gameSpeed = 2;
-  else if (gameSpeed === 2 && canUseFiveTimesSpeed()) gameSpeed = 5;
-  else gameSpeed = 1;
+  const next = gameSpeeds[gameSpeeds.indexOf(gameSpeed) + 1];
+  gameSpeed = next <= maxGameSpeed() ? next : 1;
   updateSpeedButton();
 };
 
-function canUseFiveTimesSpeed() {
-  const checkpoint = Math.floor(getBestWave() / fastForwardCheckpointSize) * fastForwardCheckpointSize;
+function maxGameSpeed() {
+  const best = getBestWave();
   const targetWave = phase === "ready" ? wave + 1 : wave;
-  return checkpoint > 0 && targetWave <= checkpoint;
+  if (targetWave <= Math.floor(best / 100) * 100) return 10;
+  if (targetWave <= Math.floor(best / 50) * 50) return 5;
+  return 2;
 }
 
 function updateSpeedButton() {
-  const recordAttempt = phase === "running" && wave > getBestWave();
-  const fiveTimesAvailable = canUseFiveTimesSpeed();
-  if (recordAttempt) gameSpeed = 1;
-  else if (gameSpeed === 5 && !fiveTimesAvailable) gameSpeed = 2;
-  fastForwardButton.disabled = recordAttempt;
+  const limit = maxGameSpeed();
+  gameSpeed = Math.min(gameSpeed, limit);
   const speedLimit = get("speed-limit");
-  speedLimit.hidden = fiveTimesAvailable;
-  speedLimit.textContent = t(recordAttempt
-    ? "記録挑戦中は1×固定"
+  speedLimit.hidden = limit === 10;
+  speedLimit.textContent = t(limit === 5
+    ? "10×はクリア済みの100ウェーブ区切りまで"
     : "5×はクリア済みの50ウェーブ区切りまで");
   fastForwardButton.setAttribute("aria-pressed", gameSpeed > 1);
   fastForwardButton.firstElementChild.textContent = gameSpeed + "×";
