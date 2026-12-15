@@ -6,6 +6,17 @@ const ravinePath = [
   [9,1],[10,1],[11,1],[12,1],[13,1]
 ];
 const courses = {
+  volcano: {
+    columns:14, rows:8, entrance:"火口", base:"東の砦",
+    path:[
+      [0,1],[1,1],[2,1],[2,2],[2,3],[2,4],[2,5],[2,6],
+      [3,6],[4,6],[5,6],[5,5],[5,4],[5,3],[5,2],[5,1],
+      [6,1],[7,1],[8,1],[8,2],[8,3],[8,4],[8,5],[8,6],
+      [9,6],[10,6],[11,6],[11,5],[11,4],[11,3],[12,3],[13,3]
+    ],
+    vents:[4,16,25], hpMultiplier:9, clearCrystalMultiplier:2, recordKey:"bestWaveVolcano",
+    terrain:["#392832","#322231","#683634","#e97438","#471d25","#a55a42","#ed9854","#743c39"]
+  },
   landscape: {columns:12, rows:8, path:landscapePath, entrance:"西門", base:"東門"},
   portrait: {columns:8, rows:12, path:landscapePath.map(([x, y]) => [y, x]), entrance:"北門", base:"南門"},
   ravine: {
@@ -20,7 +31,8 @@ const phoneLayout = window.matchMedia("(pointer: coarse)").matches &&
 const lastMapKey = "tower-defense-last-map";
 function initialCourse() {
   try {
-    if (localStorage.getItem(lastMapKey) === "ravine") return "ravine";
+    const saved = localStorage.getItem(lastMapKey);
+    if (saved === "ravine" || saved === "volcano") return saved;
   } catch {
     // Use the device default when browser storage is unavailable.
   }
@@ -131,7 +143,7 @@ const upgrades = [
   {id:"starting-funds", label:"初期資金", effect:"+1 G / Lv"},
   ...towerUpgrades
 ];
-const initialProgress = {crystals:0, crystalRemainder:0, bestWave:0, bestWaveRavine:0, freeUpgradeCost:0};
+const initialProgress = {crystals:0, crystalRemainder:0, bestWave:0, bestWaveRavine:0, bestWaveVolcano:0, freeUpgradeCost:0};
 for (const {id} of upgrades) initialProgress[id] = 0;
 const progress = {...initialProgress};
 let storageAvailable = true;
@@ -834,6 +846,11 @@ function loadCourse(id) {
   updateGateLabels(course);
   tiles.replaceChildren();
   cells = Array.from({length:columns * rows}, createCell);
+  get("vent-hint").hidden = !course.vents;
+  for (const step of course.vents ?? []) {
+    const [x, y] = path[step];
+    cells[y * columns + x].button.classList.add("vent");
+  }
   drawTerrain(course.terrain);
   reset();
 }
@@ -852,7 +869,7 @@ courseSelect.onchange = () => {
   }
   loadCourse(id);
   try {
-    localStorage.setItem(lastMapKey, id === "ravine" ? "ravine" : "suiryo");
+    localStorage.setItem(lastMapKey, courses[id].recordKey ? id : "suiryo");
   } catch {
     // Keep the selected map playable when storage is blocked.
   }
@@ -1127,7 +1144,7 @@ async function loadLeaderboard() {
 }
 
 get("open-leaderboard").onclick = () => {
-  leaderboardCourse.value = currentCourse === "ravine" ? "ravine" : "suiryo";
+  leaderboardCourse.value = courses[currentCourse].recordKey ? currentCourse : "suiryo";
   leaderboardDialog.showModal();
   void loadLeaderboard();
 };
@@ -1137,7 +1154,7 @@ leaderboardDialog.addEventListener("close", () => {
 });
 get("debug-enable").onclick = () => {
   if (account.isSignedIn()) return;
-  debugBestWaves = {bestWave:50, bestWaveRavine:50};
+  debugBestWaves = {bestWave:50, bestWaveRavine:50, bestWaveVolcano:50};
   debugConfirm.close();
   refresh();
   note(t("デバッグモードを有効にしました。"));
@@ -1231,12 +1248,41 @@ function renderBossFrames() {
   })).catch(() => null); // Local file previews may block canvas reads.
 }
 
+// Pixel bounds in the 1254px volcanic enemy sprite sheet.
+const volcanoSprites = {
+  normal:["火角鬼", 10, 12, 346, 354],
+  fast:["紅蓮コウモリ", 396, 56, 413, 288],
+  heavy:["熔岩ゴーレム", 826, 14, 428, 358],
+  healer:["灰の祈祷師", 18, 396, 388, 374],
+  slime:["熔岩ウニ", 428, 430, 400, 298],
+  mini:["火の粉", 940, 476, 226, 244],
+  treasure:["黄金コガネ", 8, 858, 346, 350],
+  boss:["熔竜王", 357, 774, 506, 448],
+  cast:["灰の祈祷師", 866, 762, 388, 457]
+};
+
+function volcanoSprite(key) {
+  const [name, x, y, w, h] = volcanoSprites[key];
+  const sprite = document.createElement("span");
+  sprite.className = "enemy-sprite volcano-sprite";
+  sprite.setAttribute("role", "img");
+  sprite.setAttribute("aria-label", t(name));
+  const size = Math.max(w, h);
+  sprite.style.width = 100 * w / size + "%";
+  sprite.style.height = 100 * h / size + "%";
+  sprite.style.backgroundSize = 125400 / w + "% " + 125400 / h + "%";
+  sprite.style.backgroundPosition = 100 * x / (1254 - w) + "% " + 100 * y / (1254 - h) + "%";
+  return sprite;
+}
+
 function spawn(healer, splitFrom, splitProgress = 0) {
+  const volcano = currentCourse === "volcano";
   const ravine = currentCourse === "ravine";
   const scheduled = !healer && !splitFrom;
+  const fireFox = volcano && scheduled && remaining === 6;
   const boss = scheduled && remaining === 1;
   const heavy = scheduled && wave >= 3 && remaining % 4 === 0;
-  const fast = scheduled && !heavy && wave >= 2 && remaining % 3 === 0;
+  const fast = !fireFox && scheduled && !heavy && wave >= 2 && remaining % 3 === 0;
   const specialSlot = scheduled && wave >= 10 && remaining === 5;
   const splitter = !ravine && specialSlot;
   const resonator = ravine && specialSlot;
@@ -1250,17 +1296,24 @@ function spawn(healer, splitFrom, splitProgress = 0) {
   const variant = boss ? "boss" : heavy ? "heavy" : healer ? "healer" : fast ? "fast" : (splitter || splitFrom) ? "slime" : treasure ? "treasure" : "normal";
   el.className = "actor " + (splitFrom ? "slime-mini" : variant);
   if (metal) el.classList.add("metal");
-  if (usesRavineSprite) el.classList.add("ravine-enemy");
-  const sprite = document.createElement("img");
-  sprite.className = "enemy-sprite";
-  const spriteVariant = usesRavineSprite ? "ravine-" + (metal ? "metal" : resonator ? "resonator" : variant) : variant;
-  sprite.src = "enemies/" + spriteVariant + "-idle.png";
-  sprite.alt = "";
+  const singleSprite = usesRavineSprite || volcano;
+  if (singleSprite) el.classList.add("single-sprite");
+  if (fireFox) el.classList.add("fire-fox");
+  let sprite;
+  if (volcano && !fireFox) {
+    sprite = volcanoSprite(splitFrom ? "mini" : variant);
+  } else {
+    sprite = document.createElement("img");
+    sprite.className = "enemy-sprite";
+    const spriteVariant = usesRavineSprite ? "ravine-" + (metal ? "metal" : resonator ? "resonator" : variant) : variant;
+    sprite.src = fireFox ? "enemies/firefox-idle.png" : "enemies/" + spriteVariant + "-idle.png";
+    sprite.alt = fireFox ? t("火走り") : "";
+  }
   const body = document.createElement("div");
   body.className = "enemy-body";
-  if (!usesRavineSprite) body.style.setProperty("--walk-sheet", 'url("enemies/' + variant + '-walk.png")');
+  if (!singleSprite) body.style.setProperty("--walk-sheet", 'url("enemies/' + variant + '-walk.png")');
   body.append(sprite);
-  if (boss && !ravine) {
+  if (boss && !singleSprite) {
     bossFrames ??= renderBossFrames();
     bossFrames.then(frames => {
       if (!frames) return;
@@ -1268,7 +1321,11 @@ function spawn(healer, splitFrom, splitProgress = 0) {
       body.style.setProperty("--walk-sheet", 'url("' + frames[1] + '")');
     });
   }
-  if (healer) {
+  if (healer && volcano) {
+    const castSprite = volcanoSprite("cast");
+    castSprite.classList.add("enemy-cast-sprite");
+    body.append(castSprite);
+  } else if (healer) {
     const castSprite = document.createElement("img");
     castSprite.className = "enemy-sprite enemy-cast-sprite";
     castSprite.src = "enemies/healer-cast.png";
@@ -1280,9 +1337,9 @@ function spawn(healer, splitFrom, splitProgress = 0) {
   effects.append(el);
   const [x, y] = path[0];
   const enemy = {
-    el, boss, heavy, splitter, treasure, resonator, metal, hp, maxHp:hp,
+    el, boss, heavy, splitter, treasure, resonator, metal, fireFox, hp, maxHp:hp,
     acceleratesWhenHurt:ravine && fast,
-    speed:boss ? .72 : (heavy || healer) ? .85 : fast ? 2.45 : treasure ? 2.1 : splitFrom ? 1.7 : 1.48,
+    speed:boss ? .72 : (heavy || healer) ? .85 : fast ? 2.45 : fireFox ? 1.85 : treasure ? 2.1 : splitFrom ? 1.7 : 1.48,
     slow:0, progress:splitProgress, x, y,
     reward:treasure ? treasureReward : heavy ? 7 : healer ? 6 : splitFrom ? 1 : 4,
     healCooldown:healer ? 0 : undefined
@@ -1293,7 +1350,7 @@ function spawn(healer, splitFrom, splitProgress = 0) {
     positionEnemy(enemy);
     el.style.setProperty("--hp", "100%");
   }
-  if (boss) note(t("第{0}ウェーブの{1}が出現しました。", wave, t(ravine ? "巨晶核" : "ボス")));
+  if (boss) note(t("第{0}ウェーブの{1}が出現しました。", wave, t(volcano ? "熔竜王" : ravine ? "巨晶核" : "ボス")));
   if (metal) {
     const hpBadge = document.createElement("span");
     hpBadge.className = "metal-hp";
@@ -1304,7 +1361,7 @@ function spawn(healer, splitFrom, splitProgress = 0) {
   }
   if (treasure) {
     showSparklePulse(x, y, "treasure-flash");
-    note(t("宝運びが出現しました。倒すと{0} Gを獲得できます。", treasureReward));
+    note(t(volcano ? "黄金コガネが出現しました。倒すと{0} Gを獲得できます。" : "宝運びが出現しました。倒すと{0} Gを獲得できます。", treasureReward));
   }
 }
 
@@ -1592,7 +1649,11 @@ function positionEnemy(enemy) {
   const walking = enemy.baseAttackTime === undefined && !(enemy.stoppedFor > 0) && !enemy.casting && !enemy.recovery;
   const walkFrame = Math.floor(enemy.progress * (enemy.speed > 2 ? 10 : 8)) % 4;
   enemy.el.dataset.walk = walking ? walkFrame : "";
-  enemy.el.style.left = ((enemy.x + .5) / columns * 100) + "%";
+  // Keep the larger dragon inside the board at both gates.
+  const centerX = enemy.boss && currentCourse === "volcano"
+    ? Math.max(.65, Math.min(columns - .65, enemy.x + .5))
+    : enemy.x + .5;
+  enemy.el.style.left = (centerX / columns * 100) + "%";
   enemy.el.style.top = ((enemy.y + .5) / rows * 100) + "%";
   enemy.el.classList.toggle("chilled", enemy.slow > 0 && walking);
 }
@@ -1655,6 +1716,14 @@ function spreadDefeatEffects(enemy) {
     }
   }
   if (poisonTarget) applyPoison(poisonTarget, {...poison});
+}
+
+function ventSpeed(enemy) {
+  const vents = courses[currentCourse].vents;
+  if (!vents) return 1;
+  const boosted = vents.some(step => enemy.progress >= step && enemy.progress < step + 4);
+  enemy.el.classList.toggle("vent-boost", boosted);
+  return boosted ? (enemy.fireFox ? 2 : 1.5) : 1;
 }
 
 function update(dt) {
@@ -1739,7 +1808,7 @@ function update(dt) {
     }
     const movingTime = dt - stoppedTime;
     const acceleration = enemy.acceleratesWhenHurt && enemy.hp <= enemy.maxHp / 2 ? 1.3 : 1;
-    const speed = enemy.speed * acceleration * (enemy.slow > 0 ? 1 - enemy.slowPercent / 100 : 1);
+    const speed = enemy.speed * acceleration * ventSpeed(enemy) * (enemy.slow > 0 ? 1 - enemy.slowPercent / 100 : 1);
     const lastStep = path.length - 1;
     const timeToBase = (lastStep - enemy.progress) / speed;
     enemy.slow -= movingTime;
@@ -1940,7 +2009,7 @@ function update(dt) {
     life = Math.min(maxLife, life + 1);
     const clearGold = waveReward + (activeRewards.has("clear-gold") ? 3 : 0);
     gold += clearGold;
-    const crystalReward = Math.max(1, Math.floor(wave / 10));
+    const crystalReward = Math.max(1, Math.floor(wave / 10)) * (courses[currentCourse].clearCrystalMultiplier ?? 1);
     progress.crystals += crystalReward;
     const unlocked = recordBestWave();
     if (wave % 10 === 0 && account.isSignedIn()) account.queueCloudSave();

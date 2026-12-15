@@ -55,8 +55,10 @@
 <select id="course" aria-label="マップと盤面の向き">
 <optgroup label="第1マップ · 翠嶺"><option value="landscape">翠嶺（横長）</option><option value="portrait">翠嶺（縦長）</option></optgroup>
 <optgroup label="第2マップ"><option value="ravine">晶石峡谷</option></optgroup>
+<optgroup label="第3マップ"><option value="volcano">熔岩回廊</option></optgroup>
 </select>
 </div>
+<p id="vent-hint" class="hint" hidden>噴気口から4マスの間、敵の移動速度が1.5倍、炎の狐「火走り」は2倍になります。</p>
 <div id="board-viewport" role="region" aria-label="盤面">
 <div id="board"><canvas id="terrain" width="192" height="128" aria-hidden="true"></canvas><div id="tiles"></div><div id="tower-range" aria-hidden="true" hidden></div><div id="effects" aria-hidden="true"></div></div>
 </div>
@@ -166,6 +168,7 @@
   <select id="leaderboard-course">
     <option value="suiryo">翠嶺</option>
     <option value="ravine">晶石峡谷</option>
+    <option value="volcano">熔岩回廊</option>
   </select>
   <p id="leaderboard-status" class="hint" role="status"></p>
   <table id="leaderboard-table" hidden>
@@ -210,7 +213,7 @@
   <h3>5ウェーブごとの報酬</h3>
   <p>「報酬を選ぶ」から3つの候補のうち1つを選べます。選択は同じ挑戦中なら後回しにでき、選んだ効果は次のウェーブから有効になります。獲得済みの効果は「選択した報酬」で確認できます。</p>
   <h3>クリスタルと永続強化</h3>
-  <p>敵を累計10体倒すごとに1個、ウェーブ突破時にはウェーブ番号の10分の1（切り捨て、最低1個）のクリスタルを獲得します。永続強化は次の挑戦から有効です。「永続強化をリセット」で支払ったクリスタルを返却できます。</p>
+  <p>敵を一定数倒すか、ウェーブを突破するとクリスタルが手に入ります。永続強化は次の挑戦から有効です。「永続強化をリセット」で支払ったクリスタルを返却できます。</p>
   <form method="dialog"><button class="quiet" type="submit" autofocus>閉じる</button></form>
 </dialog>
 <div id="reward-toast" role="status" aria-atomic="true"></div>

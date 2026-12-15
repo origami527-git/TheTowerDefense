@@ -65,6 +65,10 @@ function parseProgress(progress) {
   const upgradeCost = upgradeKeys.reduce((sum, key) => sum + progress[key] * (9 + 3 * progress[key]), 0);
   if (!Number.isSafeInteger(upgradeCost) || progress.freeUpgradeCost > upgradeCost ||
       !Number.isSafeInteger(progress.crystals + upgradeCost)) return null;
+  if (Object.hasOwn(progress, "bestWaveVolcano")) {
+    if (!Number.isSafeInteger(progress.bestWaveVolcano) || progress.bestWaveVolcano < 0) return null;
+    keys.push("bestWaveVolcano");
+  }
   return Object.fromEntries(keys.map(key => [key, progress[key]]));
 }
 
@@ -82,7 +86,8 @@ async function readSave(db, user) {
   const upgrades = readObject(row.upgrade_data);
   const progress = parseProgress({
     crystals:row.crystal, bestWave:row.max_wave,
-    bestWaveRavine:wave.bestWaveRavine ?? 0, crystalRemainder:wave.crystalRemainder ?? 0,
+    bestWaveRavine:wave.bestWaveRavine ?? 0, bestWaveVolcano:wave.bestWaveVolcano ?? 0,
+    crystalRemainder:wave.crystalRemainder ?? 0,
     freeUpgradeCost:upgrades.freeUpgradeCost ?? 0,
     ...Object.fromEntries(upgradeKeys.map(key => [key, upgrades[key] ?? 0]))
   });
@@ -139,7 +144,8 @@ async function writeSave(db, user, body) {
   const progress = parseProgress(body.progress);
   const {version} = body;
   if (!progress || !Number.isSafeInteger(version) || version < 0) return reply({error:"invalid_save"}, 400);
-  const wave = JSON.stringify({bestWaveRavine:progress.bestWaveRavine, crystalRemainder:progress.crystalRemainder});
+  const wave = JSON.stringify({bestWaveRavine:progress.bestWaveRavine,
+    bestWaveVolcano:progress.bestWaveVolcano, crystalRemainder:progress.crystalRemainder});
   const upgrades = JSON.stringify({
     freeUpgradeCost:progress.freeUpgradeCost,
     ...Object.fromEntries(upgradeKeys.map(key => [key, progress[key]]))

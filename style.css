@@ -111,6 +111,17 @@ button { font:inherit; cursor:pointer; color:inherit; }
 button:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
 .tile { border:1px solid #ffffff10; background:transparent; padding:0; font-size:clamp(.65rem,2.2vw,1.3rem); }
 .tile:enabled:not(.built):hover { background:#a8e9b233; }
+.tile.vent {
+  opacity:1;
+  background:radial-gradient(ellipse, #fff7a0 5%, #ff9826 17%, #ed3920 28%, #481924 34% 43%, transparent 47%);
+  filter:drop-shadow(0 0 4px #ff6a00);
+}
+.actor.fire-fox { --body-width:80%; }
+.actor.vent-boost .enemy-body { filter:drop-shadow(0 0 4px #ffca44) brightness(1.25); }
+@media (prefers-reduced-motion:no-preference) {
+  .tile.vent { animation:vent-glow 1.4s ease-in-out infinite alternate; }
+}
+@keyframes vent-glow { to { filter:drop-shadow(0 0 7px #ff5214) brightness(1.45); } }
 .tile.road { border-color:transparent; }
 .tile.enemy-gate, .tile.defense-base { transform:translateY(-10%); }
 /* Keep the gate inside the top edge of the portrait board. */
@@ -170,6 +181,7 @@ button:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
 .actor.fast { --body-width:63.6%; }
 .actor.heavy { --body-width:72%; }
 .actor.boss { --body-width:96%; }
+#board[data-course="volcano"] .actor.boss { --body-width:130%; }
 .actor.slime { --body-width:72%; }
 .actor.slime-mini { --body-width:46%; }
 .actor.treasure { --body-width:68%; }
@@ -242,6 +254,10 @@ button:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
   filter:drop-shadow(0 1px 2px #000a);
 }
 .enemy-sprite { width:100%; height:100%; object-fit:contain; }
+.volcano-sprite {
+  position:absolute; inset:0; margin:auto;
+  background:url("enemies/volcano.png") no-repeat;
+}
 .enemy-cast-sprite,.actor.casting .enemy-sprite { display:none; }
 .actor.casting .enemy-cast-sprite { display:block; }
 @media (prefers-reduced-motion:no-preference) {
@@ -256,12 +272,12 @@ button:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
   .actor[data-walk="1"] { --walk-position:100% 0%; }
   .actor[data-walk="2"] { --walk-position:0% 100%; }
   .actor[data-walk="3"] { --walk-position:100% 100%; }
-  .actor:not(.ravine-enemy)[data-walk]:not([data-walk=""]) .enemy-body {
+  .actor:not(.single-sprite)[data-walk]:not([data-walk=""]) .enemy-body {
     background:var(--walk-sheet) var(--walk-position) / 200% 200% no-repeat;
   }
-  .actor:not(.ravine-enemy)[data-walk]:not([data-walk=""]) .enemy-sprite { visibility:hidden; }
-  .ravine-enemy[data-walk="1"] .enemy-sprite { translate:0 -6%; }
-  .ravine-enemy[data-walk="2"] .enemy-sprite { translate:0 -3%; }
+  .actor:not(.single-sprite)[data-walk]:not([data-walk=""]) .enemy-sprite { visibility:hidden; }
+  .single-sprite[data-walk="1"] .enemy-sprite { translate:0 -6%; }
+  .single-sprite[data-walk="2"] .enemy-sprite { translate:0 -3%; }
 }
 .actor i { position:absolute; width:var(--hp); height:3px; background:#a7f38a; top:-4px; left:0; }
 .actor.treasure i { background:#ffd66d; }
