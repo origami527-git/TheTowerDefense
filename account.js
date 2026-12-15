@@ -69,7 +69,7 @@ function createAccountController({get, t, getProgress, applyProgress, hasActiveR
       applyProgress(data);
     }
     updateAccountControls();
-    if (cloudAccount) showCloudStatus("{0}でログイン中。敗北時にクラウド保存します。", cloudAccount.username);
+    if (cloudAccount) showCloudStatus("{0}でログイン中。10ウェーブ突破ごとと、敗北・リセット時にクラウド保存します。", cloudAccount.username);
     else showCloudStatus();
   }
 
@@ -191,7 +191,7 @@ function createAccountController({get, t, getProgress, applyProgress, hasActiveR
 
   get("account-logout").onclick = async () => {
     if (accountBusy || cloudSaving ||
-        !window.confirm(t("ログアウトしますか？ 敗北時の保存以降に変更した進行は反映されません。"))) return;
+        !window.confirm(t("ログアウトしますか？ 前回のクラウド保存以降に変更した進行は反映されません。"))) return;
     accountBusy = true;
     updateAccountControls();
     try {

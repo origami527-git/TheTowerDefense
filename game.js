@@ -818,7 +818,7 @@ const courseSelect = get("course");
 function bestWaveKey() { return courses[currentCourse].recordKey ?? "bestWave"; }
 function getBestWave() { return (debugBestWaves ?? progress)[bestWaveKey()]; }
 
-function recordWaveClear() {
+function recordBestWave() {
   const previousBest = getBestWave();
   if (wave <= previousBest) return [];
   const key = bestWaveKey();
@@ -1082,7 +1082,20 @@ autoWaveButton.onclick = () => {
     note(t("自動開始をキャンセルしました。"));
   }
 };
-get("reset").onclick = reset;
+function showTowerUnlock(unlocked) {
+  get("tower-unlock-description").textContent = t("{0}を建設できるようになりました。",
+    unlocked.map(type => t(type.name)).join(gameLanguage === "en" ? ", " : "、"));
+  unlockDialog.showModal();
+}
+
+get("reset").onclick = () => {
+  if (!window.confirm(t("現在の挑戦をリセットして、最初からやり直しますか？"))) return;
+  const unlocked = recordBestWave();
+  if (account.isSignedIn()) account.queueCloudSave();
+  else saveProgress();
+  reset();
+  if (unlocked.length) showTowerUnlock(unlocked);
+};
 get("retry").onclick = reset;
 const debugConfirm = get("debug-confirm");
 get("debug-open").onclick = () => debugConfirm.showModal();
@@ -1935,15 +1948,14 @@ function update(dt) {
     gold += clearGold;
     const crystalReward = Math.max(1, Math.floor(wave / 10));
     progress.crystals += crystalReward;
-    const unlocked = recordWaveClear();
+    const unlocked = recordBestWave();
+    if (wave % 10 === 0 && account.isSignedIn()) account.queueCloudSave();
     if (wave % 5 === 0) awardWaveReward();
     const rewardMessage = t("ウェーブ突破。防衛報酬 {0} G と {1} C を獲得しました。", clearGold, crystalReward) +
       (recovered ? t(" 基地HPが1回復しました。") : "");
     if (unlocked.length > 0) {
       note(rewardMessage);
-      get("tower-unlock-description").textContent = t("{0}を建設できるようになりました。",
-        unlocked.map(type => t(type.name)).join(gameLanguage === "en" ? ", " : "、"));
-      unlockDialog.showModal();
+      showTowerUnlock(unlocked);
     } else if (autoWave) {
       scheduleNextWave(rewardMessage + " ");
     } else {
