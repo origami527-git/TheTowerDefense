@@ -1,5 +1,6 @@
 :root { color-scheme: dark; font-family: system-ui, sans-serif; background:#111a18; color:#ecf4e9; }
 * { box-sizing:border-box; }
+html { touch-action:manipulation; }
 body { margin:0; background:radial-gradient(ellipse at top left,#233a31,transparent 65%); min-height:100vh; }
 main { max-width:1200px; margin:auto; padding:clamp(16px,4vw,54px); }
 header,.legend { display:flex; justify-content:space-between; align-items:center; gap:12px; }
