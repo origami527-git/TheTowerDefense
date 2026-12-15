@@ -96,7 +96,7 @@ const englishText = {
   "ウェーブ{0}の報酬を獲得！":"Wave {0} reward claimed!",
   "ウェーブ突破報酬":"Wave rewards",
   "選んだ効果は次のウェーブ開始時に反映されます。":"Selected rewards take effect when the next wave starts.",
-  "報酬を獲得したウェーブ":"Reward earned on",
+  "ウェーブ{0}で獲得":"Earned on wave {0}",
   "あとで選ぶ":"Choose later",
   "タワー解放":"Tower unlocked",
   "デバッグモード":"Debug mode",

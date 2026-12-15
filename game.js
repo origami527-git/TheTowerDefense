@@ -241,7 +241,7 @@ let defenseIncomeCredit;
 let combatTime;
 const openWaveRewards = get("open-wave-rewards");
 const waveRewardsDialog = get("wave-rewards");
-const rewardWaveSelect = get("reward-wave");
+const rewardWaveLabel = get("reward-wave");
 const rewardOptions = get("reward-options");
 const waveRewardStatus = get("wave-reward-status");
 const selectedRewards = get("selected-rewards");
@@ -378,7 +378,6 @@ function awardWaveReward() {
   }
   unclaimedRewards.set(wave, options);
   showRewardToast(t("ウェーブ{0}突破！ 報酬を選べます", wave));
-  if (waveRewardsDialog.open) rewardWaveSelect.add(new Option(t("ウェーブ{0}", wave), wave));
 }
 
 const rewardToast = get("reward-toast");
@@ -396,20 +395,11 @@ function showRewardToast(title, detail) {
 }
 
 function renderWaveRewards() {
-  const selectedWave = Number(rewardWaveSelect.value);
-  rewardWaveSelect.replaceChildren();
-  for (const earnedWave of unclaimedRewards.keys()) {
-    rewardWaveSelect.add(new Option(t("ウェーブ{0}", earnedWave), earnedWave));
-  }
-  if (unclaimedRewards.has(selectedWave)) rewardWaveSelect.value = selectedWave;
-  renderRewardOptions();
-}
-
-function renderRewardOptions() {
-  const earnedWave = Number(rewardWaveSelect.value);
+  const earnedWave = unclaimedRewards.keys().next().value;
   const options = unclaimedRewards.get(earnedWave);
   rewardOptions.replaceChildren();
   if (!options) return;
+  rewardWaveLabel.textContent = t("ウェーブ{0}で獲得", earnedWave);
   for (const reward of options) {
     const button = document.createElement("button");
     button.className = "pick";
@@ -437,7 +427,6 @@ openWaveRewards.onclick = () => {
   renderWaveRewards();
   waveRewardsDialog.showModal();
 };
-rewardWaveSelect.onchange = renderRewardOptions;
 
 function applyWaveRewards() {
   waveAttackBonus = 0;
