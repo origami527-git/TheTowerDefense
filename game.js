@@ -776,7 +776,7 @@ function createCell(_, index) {
     return t("{0}行 {1}列", y + 1, x + 1) + (road ? t(" 道") : "");
   };
   button.setAttribute("aria-label", label());
-  const cell = {button, road, label, tower:null};
+  const cell = {x, y, button, road, label, tower:null};
   function showTower(merged = false) {
     const tower = cell.tower;
     const sprite = document.createElement("img");
@@ -808,17 +808,19 @@ function createCell(_, index) {
     }
     draggedCell = cell;
     selectMergeSource(cell);
-    event.dataTransfer.setData("text/plain", label);
+    event.dataTransfer.setData("text/plain", label());
     event.dataTransfer.effectAllowed = "move";
   };
   button.ondragover = event => {
     if (!draggedCell || draggedCell === cell) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = canMerge(draggedCell, cell) ? "move" : "none";
+    event.dataTransfer.dropEffect = canMerge(draggedCell, cell) || canMoveTower(draggedCell, cell) ? "move" : "none";
   };
   button.ondrop = event => {
     event.preventDefault();
-    if (draggedCell) mergeTowers(draggedCell, cell);
+    if (!draggedCell || draggedCell === cell) return;
+    if (cell.tower) mergeTowers(draggedCell, cell);
+    else moveTower(draggedCell, cell);
   };
   button.ondragend = () => {
     draggedCell = null;
@@ -831,14 +833,17 @@ function createCell(_, index) {
         if (mergeSource) selectMergeSource(cell);
       } else if (mergeSource === cell) {
         selectMergeSource(null);
-        note(t("合成の選択を解除しました。"));
+        note(t("タワーの選択を解除しました。"));
       } else {
         selectMergeSource(cell);
-        note(t("同じ種類・同じレベルのタワーを選んでください。"));
+        note(t(movementAllowed() ? "空きマスで移動、同じ種類・レベルの塔で合成できます。" : "同じ種類・同じレベルのタワーを選んでください。"));
       }
       return;
     }
-    selectMergeSource(null);
+    if (mergeSource) {
+      moveTower(mergeSource, cell);
+      return;
+    }
     const type = types[selected];
     if (!isTowerUnlocked(type)) return;
     const level = Number(placementLevel.value);
@@ -852,14 +857,10 @@ function createCell(_, index) {
       purchasesByType.get(type).total += cost;
       renderPurchaseRanking();
     }
-    cell.tower = {x,y,type,cooldown:0,level};
+    placeTower(cell, {type,cooldown:0,level});
     towers.push(cell.tower);
     towerAudio.build();
     damageRankingDirty = true;
-    button.classList.add("built");
-    button.draggable = true;
-    button.style.setProperty("--tower", type.color);
-    showTower();
     updateTowerDetails();
     refresh();
     note(t("{0}を建設しました。", t(type.name)));
@@ -937,6 +938,38 @@ function selectMergeSource(cell) {
   towerRange.style.width = (diameter / columns * 100) + "%";
   towerRange.style.height = (diameter / rows * 100) + "%";
   towerRange.style.setProperty("--range-color", tower.type.color);
+}
+
+function movementAllowed() {
+  return phase === "ready" && !autoWave;
+}
+
+function canMoveTower(source, target) {
+  return movementAllowed() && source.tower && !target.road && !target.tower;
+}
+
+function placeTower(cell, tower) {
+  tower.x = cell.x;
+  tower.y = cell.y;
+  cell.tower = tower;
+  cell.button.classList.add("built");
+  cell.button.draggable = true;
+  cell.button.style.setProperty("--tower", tower.type.color);
+  cell.showTower();
+}
+
+function moveTower(source, target) {
+  selectMergeSource(null);
+  if (!movementAllowed()) {
+    note(t("移動できるのは防衛前・ウェーブ間で「自動で次へ」がオフのときだけです。"));
+    return;
+  }
+  if (!canMoveTower(source, target)) return;
+  const tower = source.tower;
+  clearTower(source);
+  placeTower(target, tower);
+  updateTowerDetails();
+  note(t("{0}を移動しました。", t(tower.type.name)));
 }
 
 function canMerge(source, target) {
