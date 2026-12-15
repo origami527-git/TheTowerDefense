@@ -43,12 +43,12 @@ function hashesMatch(actual, expected) {
   return difference === 0;
 }
 
-async function sessionToken(request) {
+export async function sessionToken(request) {
   const token = request.headers.get("Cookie")?.match(/(?:^|;\s*)__Host-tower_session=([a-f0-9]{64})(?:;|$)/)?.[1];
   return token ? tokenHash(token) : null;
 }
 
-async function findSession(db, token) {
+export async function findSession(db, token) {
   if (!token) return null;
   return db.prepare(`
     SELECT users.user_id, users.user_name FROM sessions
