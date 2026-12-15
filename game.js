@@ -120,7 +120,7 @@ const towerUpgrades = types.flatMap((type, index) => type.support ? [] : [{
   type,
   id:"tower-power-" + towerSpriteTypes[index],
   stat:type.slow ? "鈍足時間" : type.knockback ? "ノックバック距離" :
-    type.sunder ? "破甲効果" : type.killGoldMultiplier ? "撃破ゴールドボーナス" : "攻撃力"
+    type.sunder ? "破甲効果" : "攻撃力"
 }]).map(upgrade => ({
   ...upgrade,
   effect:"+" + towerUpgradeBonusPercent + "% / Lv"
@@ -557,7 +557,7 @@ function applyDamage(enemy, type, damage, attacker) {
   if (enemy.hp > 0 && damage >= enemy.hp) {
     const bounty = enemy.bountyTime > 0 && enemy.bountyTower !== attacker
       ? Math.max(1, Math.round(enemy.reward * .5)) : 0;
-    if (type.killGoldMultiplier) enemy.reward = Math.round(enemy.reward * killGoldMultiplier(type));
+    if (type.killGoldMultiplier) enemy.reward = Math.round(enemy.reward * type.killGoldMultiplier);
     enemy.reward += bounty;
     if (attacker && type.killGoldMultiplier && activeRewards.has("gold-levy")) {
       attacker.levyKills = ((attacker.levyKills ?? 0) + 1) % 5;
@@ -630,9 +630,6 @@ function sunderPercent(type, levelsGained) {
   return (type.sunder.percent + type.sunder.percentPerLevel * levelsGained) * towerEffectMultipliers.get(type);
 }
 
-function killGoldMultiplier(type) {
-  return 1 + (type.killGoldMultiplier - 1) * towerEffectMultipliers.get(type);
-}
 
 function towerTooltip(tower, support) {
   const {type, level} = tower;
@@ -671,7 +668,7 @@ function towerTooltip(tower, support) {
       t("{0}秒停止（ボスを除く）", format(type.knockback.stopDuration)));
   }
   if (type.sunder) lines.push(t("被ダメージ +{0}%・{1}秒", format(sunderPercent(type, levelsGained)), format(type.sunder.duration)));
-  if (type.killGoldMultiplier) lines.push(t("とどめを刺すと、その敵の撃破ゴールドが約{0}倍（整数に丸める）", format(killGoldMultiplier(type))));
+  if (type.killGoldMultiplier) lines.push(t("とどめを刺すと、その敵の撃破ゴールドが約{0}倍（整数に丸める）", format(type.killGoldMultiplier)));
   return [...lines, ...ability].join("\n");
 }
 
@@ -1024,7 +1021,7 @@ function reset() {
   attackMultiplier = 1 + progress.power * powerBonusPercent / 100;
   for (const {type, id} of towerUpgrades) {
     const multiplier = 1 + progress[id] * towerUpgradeBonusPercent / 100;
-    const upgradesAttack = !type.slow && !type.knockback && !type.sunder && !type.killGoldMultiplier;
+    const upgradesAttack = !type.slow && !type.knockback && !type.sunder;
     towerAttackMultipliers.set(type, upgradesAttack ? multiplier : 1);
     towerEffectMultipliers.set(type, upgradesAttack ? 1 : multiplier);
   }

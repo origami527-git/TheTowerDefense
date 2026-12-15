@@ -139,7 +139,6 @@ const englishText = {
   "鈍足時間":"Slow duration",
   "ノックバック距離":"Knockback distance",
   "破甲効果":"Armor reduction",
-  "撃破ゴールドボーナス":"Kill gold bonus",
   "攻撃力":"Damage",
   "{0}の{1}":"{0} · {1}",
   "基礎攻撃力":"Base damage",
