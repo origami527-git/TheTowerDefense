@@ -101,6 +101,39 @@ function drawTerrain(colors = ["#2e5140", "#2a4b3b", "#3c6349", "#487453", "#594
       fill(roadDark, px + w, py + 1, 1, 2);
     }
   }
+  for (const step of courses[currentCourse].vents ?? []) {
+    const [x, y] = path[step];
+    drawVent(fill, x * size + 5, y * size + 8);
+  }
+}
+
+function drawVent(fill, left, top) {
+  const palette = {
+    X:"#211823", s:"#473040", r:"#76505a", h:"#bd8172",
+    R:"#bd241e", o:"#ff5919", y:"#ffb624", w:"#fff5a1"
+  };
+  const pixels = [
+    "........XXXXX.........",
+    ".....XXXhhrrsXXXX.....",
+    "...XXhrrssXXsrhrrX....",
+    "..XhrsXXXRRRXXsssrXX..",
+    ".XrsXXRRoooooRRXXshrX.",
+    ".XsXRoooyyyooooRRXsrsX",
+    "XrXRoyyywwwyyooyooRXsX",
+    "XsXRoywwyyyyywwyyoRXsX",
+    "XsXRooyyooooyyyooRXsrX",
+    ".XrsXRoooRRooooRXshrsX",
+    ".XshrXXRRooRRXXrssssX.",
+    "..XssrrXXRXXshhrsXXsX.",
+    "...XXsssrXosrrssXsXX..",
+    ".....XXXssRXssXXX.....",
+    "........XXXXX........."
+  ];
+  pixels.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] !== ".") fill(palette[row[x]], left + x, top + y, 1, 1);
+    }
+  });
 }
 const types = [
   { name:"連射塔", price:65, range:2.5, damage:11, delay:.42, color:"#a8e9b2", detail:"近距離・高連射" },
@@ -846,7 +879,6 @@ function loadCourse(id) {
   updateGateLabels(course);
   tiles.replaceChildren();
   cells = Array.from({length:columns * rows}, createCell);
-  get("vent-hint").hidden = !course.vents;
   for (const step of course.vents ?? []) {
     const [x, y] = path[step];
     cells[y * columns + x].button.classList.add("vent");
@@ -1289,7 +1321,7 @@ function spawn(healer, splitFrom, splitProgress = 0) {
   const metal = ravine && scheduled && wave >= 20 && remaining === 11;
   const treasure = scheduled && wave >= 15 && remaining === 7 && Math.random() < .03;
   const usesRavineSprite = ravine && !treasure;
-  const baseHp = 45 + 11.8 * (wave - 1) + Math.max(0, wave - 10) ** 1.66;
+  const baseHp = 45 + 11.8 * (wave - 1) + Math.max(0, wave - 10) ** 1.7;
   const hp = metal ? 100 : splitFrom ? splitFrom.maxHp * .25 :
     baseHp * (boss ? 6 : heavy ? 2.2 : fast ? .72 : 1) * (courses[currentCourse].hpMultiplier ?? 1);
   const el = document.createElement("div");
@@ -1651,7 +1683,7 @@ function positionEnemy(enemy) {
   enemy.el.dataset.walk = walking ? walkFrame : "";
   // Keep the larger dragon inside the board at both gates.
   const centerX = enemy.boss && currentCourse === "volcano"
-    ? Math.max(.65, Math.min(columns - .65, enemy.x + .5))
+    ? Math.max(.7, Math.min(columns - .7, enemy.x + .5))
     : enemy.x + .5;
   enemy.el.style.left = (centerX / columns * 100) + "%";
   enemy.el.style.top = ((enemy.y + .5) / rows * 100) + "%";
@@ -1716,6 +1748,20 @@ function spreadDefeatEffects(enemy) {
     }
   }
   if (poisonTarget) applyPoison(poisonTarget, {...poison});
+}
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function leaveVentTrail(enemy) {
+  if (reducedMotion.matches || Math.abs(enemy.progress - enemy.lastFlameStep) < .15) return;
+  enemy.lastFlameStep = enemy.progress;
+  const flame = document.createElement("span");
+  flame.className = "vent-flame";
+  flame.style.left = enemy.el.style.left;
+  flame.style.top = enemy.el.style.top;
+  flame.style.setProperty("--drift", (Math.random() * 90 - 45) + "%");
+  flame.addEventListener("animationend", () => flame.remove(), {once:true});
+  effects.prepend(flame);
 }
 
 function ventSpeed(enemy) {
@@ -1808,7 +1854,9 @@ function update(dt) {
     }
     const movingTime = dt - stoppedTime;
     const acceleration = enemy.acceleratesWhenHurt && enemy.hp <= enemy.maxHp / 2 ? 1.3 : 1;
-    const speed = enemy.speed * acceleration * ventSpeed(enemy) * (enemy.slow > 0 ? 1 - enemy.slowPercent / 100 : 1);
+    const boost = ventSpeed(enemy);
+    if (boost > 1 && movingTime > 0) leaveVentTrail(enemy);
+    const speed = enemy.speed * acceleration * boost * (enemy.slow > 0 ? 1 - enemy.slowPercent / 100 : 1);
     const lastStep = path.length - 1;
     const timeToBase = (lastStep - enemy.progress) / speed;
     enemy.slow -= movingTime;

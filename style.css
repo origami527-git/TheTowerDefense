@@ -111,17 +111,46 @@ button { font:inherit; cursor:pointer; color:inherit; }
 button:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
 .tile { border:1px solid #ffffff10; background:transparent; padding:0; font-size:clamp(.65rem,2.2vw,1.3rem); }
 .tile:enabled:not(.built):hover { background:#a8e9b233; }
-.tile.vent {
-  opacity:1;
-  background:radial-gradient(ellipse, #fff7a0 5%, #ff9826 17%, #ed3920 28%, #481924 34% 43%, transparent 47%);
-  filter:drop-shadow(0 0 4px #ff6a00);
+.tile.vent { position:relative; opacity:1; }
+.tile.vent::before, .tile.vent::after {
+  content:""; position:absolute; width:6.25%; height:6.25%;
+  left:38%; top:36%; background:#ffdf57; pointer-events:none;
 }
+.tile.vent::after { left:58%; top:30%; background:#ff7820; }
 .actor.fire-fox { --body-width:80%; }
-.actor.vent-boost .enemy-body { filter:drop-shadow(0 0 4px #ffca44) brightness(1.25); }
-@media (prefers-reduced-motion:no-preference) {
-  .tile.vent { animation:vent-glow 1.4s ease-in-out infinite alternate; }
+.vent-flame {
+  position:absolute; width:calc(44% / var(--columns)); aspect-ratio:1;
+  pointer-events:none;
+  background:radial-gradient(ellipse at 50% 65%, #ffb08a 4%, #ff4624 28%, #e31122aa 46%, transparent 70%);
+  animation:vent-trail .32s ease-out forwards;
 }
-@keyframes vent-glow { to { filter:drop-shadow(0 0 7px #ff5214) brightness(1.45); } }
+.vent-flame::before, .vent-flame::after {
+  content:""; position:absolute; background:#ff4528;
+}
+.vent-flame::before {
+  inset:0 22% 20%; clip-path:polygon(0 75%, 15% 30%, 38% 48%, 62% 0, 100% 75%, 65% 100%, 30% 100%);
+}
+.vent-flame::after {
+  left:48%; top:15%; width:14%; aspect-ratio:1;
+  box-shadow:5px -4px #ff8650, -4px 3px #ff301c;
+  animation:vent-sparks .32s ease-out forwards;
+}
+@keyframes vent-trail {
+  from { transform:translate(-50%,-35%); }
+  to { transform:translate(calc(-50% + var(--drift)),-95%) scale(.45); opacity:0; }
+}
+@keyframes vent-sparks { to { transform:translateY(-550%); } }
+@media (prefers-reduced-motion:reduce) {
+  .actor.vent-boost { background:radial-gradient(ellipse at bottom, #ff3425 10%, transparent 65%); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .tile.vent::before, .tile.vent::after { animation:vent-ember 1.2s steps(6) infinite; }
+  .tile.vent::after { animation-delay:-.6s; }
+}
+@keyframes vent-ember {
+  0% { transform:translateY(100%); }
+  80%, 100% { transform:translateY(-350%); opacity:0; }
+}
 .tile.road { border-color:transparent; }
 .tile.enemy-gate, .tile.defense-base { transform:translateY(-10%); }
 /* Keep the gate inside the top edge of the portrait board. */
@@ -181,7 +210,7 @@ button:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
 .actor.fast { --body-width:63.6%; }
 .actor.heavy { --body-width:72%; }
 .actor.boss { --body-width:96%; }
-#board[data-course="volcano"] .actor.boss { --body-width:130%; }
+#board[data-course="volcano"] .actor.boss { --body-width:140%; }
 .actor.slime { --body-width:72%; }
 .actor.slime-mini { --body-width:46%; }
 .actor.treasure { --body-width:68%; }

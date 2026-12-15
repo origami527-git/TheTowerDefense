@@ -2,7 +2,6 @@ const englishText = {
   "第3マップ":"Map 3",
   "熔岩回廊":"Lava Passage",
   "火口":"Crater",
-  "噴気口から4マスの間、敵の移動速度が1.5倍、炎の狐「火走り」は2倍になります。":"For 4 tiles after each vent, enemies move at 1.5× speed. The fiery Emberfox moves at 2× speed.",
   "メニュー":"Menu",
   "言語":"Language",
   "お問い合わせ":"Contact us",
