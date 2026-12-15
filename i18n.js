@@ -1,4 +1,10 @@
 const englishText = {
+  "竜狩り：ボスへのダメージ＋15%（この挑戦中）":"Dragon Hunt — Deal 15% more damage to bosses this run.",
+  "とどめの一撃：残りHPが25%以下の敵へのダメージ＋20%（この挑戦中）":"Finisher — Deal 20% more damage to enemies at or below 25% HP this run.",
+  "城壁増築：基地の最大HPと現在HPを5増やす（この挑戦中）":"Fortify — Gain 5 current and maximum base HP this run.",
+  "重装城門：ボスから受ける基地ダメージを3から2に軽減（この挑戦中）":"Armored Gate — Reduce boss damage to your base from 3 to 2 this run.",
+  "討伐金：ボス撃破ごとに追加で5ゴールド獲得（この挑戦中）":"Boss Bounty — Earn 5 extra gold per boss defeated this run.",
+  "利息：ウェーブ開始時に所持金20ゴールドごとに1ゴールド獲得（上限10・この挑戦中）":"Interest — Earn 1 gold per 20 held at the start of each wave this run, up to 10 gold.",
   "第3マップ":"Map 3",
   "熔岩回廊":"Lava Passage",
   "火口":"Crater",

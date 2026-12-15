@@ -333,13 +333,19 @@ const unplacedRareRewardChance = .03;
 const runAttackRewardChance = .20;
 const rewardGroups = [
   [
+    {id:"boss-hunter", label:"竜狩り：ボスへのダメージ＋15%（この挑戦中）", unlockWave:10},
+    {id:"finisher", label:"とどめの一撃：残りHPが25%以下の敵へのダメージ＋20%（この挑戦中）", unlockWave:15},
     {id:"attack", label:"この挑戦中、全攻撃塔のダメージ＋1%（重複可）", unlockWave:5, repeatable:true},
     {id:"wave-attack", label:"次の1ウェーブだけ全攻撃塔のダメージ＋15%"}
   ],
   [
+    {id:"fortify", label:"城壁増築：基地の最大HPと現在HPを5増やす（この挑戦中）", unlockWave:5},
+    {id:"boss-shield", label:"重装城門：ボスから受ける基地ダメージを3から2に軽減（この挑戦中）", unlockWave:20},
     {id:"heal", label:"次のウェーブ開始時に基地HPを3回復"}
   ],
   [
+    {id:"boss-purse", label:"討伐金：ボス撃破ごとに追加で5ゴールド獲得（この挑戦中）", unlockWave:15},
+    {id:"interest", label:"利息：ウェーブ開始時に所持金20ゴールドごとに1ゴールド獲得（上限10・この挑戦中）", unlockWave:20},
     {id:"clear-gold", label:"この挑戦中、ウェーブ突破報酬＋3ゴールド", unlockWave:10},
     {id:"passive-gold", label:"この挑戦中、戦闘中の時間経過で得るゴールド＋10%", unlockWave:10},
     {id:"gold", label:"次のウェーブ開始時に30ゴールド獲得"}
@@ -472,13 +478,21 @@ openWaveRewards.onclick = () => {
 
 function applyWaveRewards() {
   waveAttackBonus = 0;
+  const startingBalance = gold;
   for (const id of pendingRewards) {
     if (id === "gold") gold += 30;
     else if (id === "heal") life = Math.min(maxLife, life + 3);
     else if (id === "wave-attack") waveAttackBonus += 15;
     else if (id === "attack") runAttackBonus++;
-    else activeRewards.add(id);
+    else {
+      if (id === "fortify") {
+        maxLife += 5;
+        life += 5;
+      }
+      activeRewards.add(id);
+    }
   }
+  if (activeRewards.has("interest")) gold += Math.min(10, Math.floor(startingBalance / 20));
   pendingRewards.length = 0;
   waveRewardStatus.hidden = true;
 }
@@ -592,6 +606,8 @@ function dealDamage(enemy, type, damage, hitsGuard = true, metalDamage = 1, atta
   if (enemy.sunder) damage *= 1 + enemy.sunder.percent / 100;
   else if (enemy.metal) damage = metalDamage;
   if (enemy.fractureUntil > combatTime) damage *= 1.05;
+  if (enemy.boss && activeRewards.has("boss-hunter")) damage *= 1.15;
+  if (enemy.hp <= enemy.maxHp * .25 && activeRewards.has("finisher")) damage *= 1.2;
   applyDamage(enemy, type, damage, attacker);
   return true;
 }
@@ -1986,7 +2002,8 @@ function update(dt) {
       const hits = Math.floor((enemy.baseAttackTime ?? 0) + 1e-9);
       if (hits > 0) {
         enemy.baseAttackTime = Math.max(0, enemy.baseAttackTime - hits);
-        life = Math.max(0, life - hits * (enemy.boss ? 3 : 1));
+        const bossDamage = activeRewards.has("boss-shield") ? 2 : 3;
+        life = Math.max(0, life - hits * (enemy.boss ? bossDamage : 1));
         enemy.hasHitBase = true;
         if (enemy.boss) bossHit = true;
         changed = true;
@@ -1998,6 +2015,7 @@ function update(dt) {
       return true;
     }
     gold += enemy.reward;
+    if (enemy.boss && activeRewards.has("boss-purse")) gold += 5;
     if (enemy.treasure) note(t("宝運びを撃破。 {0} Gを獲得しました。", enemy.reward));
     kills++;
     if (enemy.boss) burstBoss(enemy);
