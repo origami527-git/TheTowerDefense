@@ -3,6 +3,22 @@
 body { margin:0; background:radial-gradient(ellipse at top left,#233a31,transparent 65%); min-height:100vh; }
 main { max-width:1200px; margin:auto; padding:clamp(16px,4vw,54px); }
 header,.legend { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+body.base-under-attack::after {
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:900;
+  pointer-events:none;
+  box-shadow:inset 0 0 10vmin 1.5vmin #ff2929ad;
+  background:#ff262610;
+}
+@media (prefers-reduced-motion:no-preference) {
+  body.base-under-attack::after { animation:base-warning 1s ease-in-out infinite; }
+}
+@keyframes base-warning {
+  0%, 100% { opacity:1; }
+  50% { opacity:.14; }
+}
 .header-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
 .header-actions :is(button, select) { min-height:30px; font:inherit; font-size:.8125rem; }
 .header-actions button.quiet { padding:4px 8px; }
@@ -15,11 +31,8 @@ header,.legend { display:flex; justify-content:space-between; align-items:center
   border-radius:12px; background:#182620; box-shadow:0 8px 24px #0006;
 }
 .menu-panel button.quiet { min-height:38px; text-align:left; overflow-wrap:anywhere; }
+#open-settings { display:flex; align-items:center; gap:6px; }
 .menu-panel button:hover { background:#345244; }
-.menu-panel label {
-  display:flex; align-items:center; justify-content:space-between; padding:8px 6px 0;
-  border-top:1px solid #41564b; margin-top:4px; font-size:.8125rem; color:#b5cabd;
-}
 h1 { margin:0 0 18px; font-size:clamp(2rem,5vw,3.2rem); letter-spacing:.08em; }
 #debug-open { padding:0; border:0; background:transparent; letter-spacing:inherit; }
 .eyebrow { color:#9ae4b4; font-weight:700; letter-spacing:.22em; font-size:.8rem; margin:0 0 8px; }
@@ -408,7 +421,7 @@ h2 { font-size:1rem; margin:0 0 12px; }
 .ranking-gauge span { display:block; height:100%; border-radius:inherit; }
 #start { width:100%; background:#a8e9b2; color:#13291b; font-weight:bold; }
 #start:disabled { opacity:.5; cursor:default; }
-#inquiry-dialog,#defeat,#debug-confirm,#tower-unlock,#wave-rewards,#game-manual,#account-dialog,#leaderboard-dialog {
+#settings-dialog,#inquiry-dialog,#defeat,#debug-confirm,#tower-unlock,#wave-rewards,#game-manual,#account-dialog,#leaderboard-dialog {
   width:min(360px, calc(100% - 32px));
   padding:24px;
   border:1px solid #557366;
@@ -422,7 +435,22 @@ h2 { font-size:1rem; margin:0 0 12px; }
 #leaderboard-table th,#leaderboard-table td { padding:6px 4px; border-bottom:1px solid #355144; text-align:left; }
 #leaderboard-table th:last-child,#leaderboard-table td:last-child { text-align:right; }
 #inquiry-dialog { width:min(440px, calc(100% - 24px)); max-height:90dvh; }
-#inquiry-dialog::backdrop { background:#0b1512c9; }
+#settings-dialog::backdrop,#inquiry-dialog::backdrop { background:#0b1512c9; }
+.settings-options { display:grid; gap:10px; margin-top:16px; }
+.settings-options label, #tower-sound:not([hidden]) {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:10px 12px; border:1px solid #41564b; border-radius:8px;
+}
+#game-language { font:inherit; padding:4px 8px; background:#24382f; color:inherit; border:1px solid #557366; border-radius:6px; }
+#tower-sound::after {
+  content:""; width:36px; height:20px; border-radius:10px;
+  background:radial-gradient(circle at 10px center, white 6px, transparent 7px), #52645b;
+}
+#tower-sound[aria-pressed="true"]::after {
+  background:radial-gradient(circle at 26px center, #13291b 6px, transparent 7px), #a8e9b2;
+}
+#data-management { margin:16px 0; border:1px solid #41564b; border-radius:8px; padding:12px; }
+#reset-all:disabled { opacity:.55; cursor:default; }
 #inquiry-form fieldset { border:0; padding:0; margin:12px 0; min-width:0; display:grid; gap:12px; }
 #inquiry-form label { display:grid; gap:4px; font-size:.9rem; }
 #inquiry-form :is(input,textarea,select) {

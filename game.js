@@ -14,7 +14,20 @@ const courses = {
     terrain:["#343753", "#2c3048", "#454c70", "#6d7094", "#343047", "#797288", "#a39ab6", "#575371"]
   }
 };
-let {columns, rows, path} = courses.landscape;
+// Only choose a default on page load, so rotating never resets a run.
+const phoneLayout = window.matchMedia("(pointer: coarse)").matches &&
+  Math.min(window.innerWidth, window.innerHeight) <= 600;
+const lastMapKey = "tower-defense-last-map";
+function initialCourse() {
+  try {
+    if (localStorage.getItem(lastMapKey) === "ravine") return "ravine";
+  } catch {
+    // Use the device default when browser storage is unavailable.
+  }
+  return phoneLayout ? "portrait" : "landscape";
+}
+let currentCourse = initialCourse();
+let {columns, rows, path} = courses[currentCourse];
 let cells = [];
 
 function drawTerrain(colors = ["#2e5140", "#2a4b3b", "#3c6349", "#487453", "#594638", "#b18a5d", "#d0a776", "#99734f"]) {
@@ -812,7 +825,6 @@ function createCell(_, index) {
 }
 
 const courseSelect = get("course");
-let currentCourse = "landscape";
 
 function bestWaveKey() { return courses[currentCourse].recordKey ?? "bestWave"; }
 function getBestWave() { return (debugBestWaves ?? progress)[bestWaveKey()]; }
@@ -856,6 +868,11 @@ courseSelect.onchange = () => {
     return;
   }
   loadCourse(id);
+  try {
+    localStorage.setItem(lastMapKey, id === "ravine" ? "ravine" : "suiryo");
+  } catch {
+    // Keep the selected map playable when storage is blocked.
+  }
 };
 
 function selectMergeSource(cell) {
@@ -989,6 +1006,7 @@ function refresh() {
 }
 
 function reset() {
+  document.body.classList.remove("base-under-attack");
   embers.clear();
   if (waveRewardsDialog.open) waveRewardsDialog.close();
   unclaimedRewards.clear();
@@ -1143,9 +1161,16 @@ get("reset-upgrades").onclick = () => {
   refresh();
   note(t("永続強化をリセットし、クリスタルを{0}個返却しました。", refund));
 };
+const settingsDialog = get("settings-dialog");
+get("open-settings").onclick = () => {
+  get("data-management").open = false;
+  settingsDialog.showModal();
+};
 get("reset-all").onclick = () => {
   if (account.isSignedIn()) return;
   if (!window.confirm(t("最高ウェーブ、クリスタル、永続強化をすべて消去します。元に戻せません。初期化しますか？"))) return;
+  if (!window.confirm(t("最終確認です。この端末のゲーム進行データを削除しますか？"))) return;
+  settingsDialog.close();
   try {
     localStorage.removeItem(saveKey);
   } catch {
@@ -1593,6 +1618,7 @@ function pushEnemy(enemy, type) {
   const previousProgress = enemy.progress;
   enemy.progress = Math.max(0, enemy.progress - distance);
   enemy.baseAttackTime = undefined;
+  enemy.hasHitBase = false;
   enemy.stoppedFor = Math.max(enemy.stoppedFor ?? 0, enemy.boss ? 0 : knockback.stopDuration);
   enemy.knockbackLockout = enemy.stoppedFor + knockback.cooldown;
   positionEnemy(enemy);
@@ -1840,6 +1866,7 @@ function update(dt) {
   let kills = 0;
   const defeatedSlimes = [];
   const lifeBeforeHits = life;
+  let baseUnderAttack = false;
   let bossHit = false;
   enemies = enemies.filter(enemy => {
     if (enemy.hp > 0) {
@@ -1847,9 +1874,12 @@ function update(dt) {
       if (hits > 0) {
         enemy.baseAttackTime = Math.max(0, enemy.baseAttackTime - hits);
         life = Math.max(0, life - hits * (enemy.boss ? 3 : 1));
+        enemy.hasHitBase = true;
         if (enemy.boss) bossHit = true;
         changed = true;
       }
+      if (enemy.stoppedFor > 0) enemy.hasHitBase = false;
+      if (enemy.hasHitBase) baseUnderAttack = true;
       enemy.el.style.setProperty("--hp", (enemy.hp / enemy.maxHp * 100) + "%");
       if (enemy.hpBadge) enemy.hpBadge.textContent = Math.ceil(enemy.hp);
       return true;
@@ -1870,6 +1900,7 @@ function update(dt) {
     changed = true;
     return false;
   });
+  document.body.classList.toggle("base-under-attack", life > 0 && baseUnderAttack);
   if (life < lifeBeforeHits) {
     const danger = maxLife * .2;
     towerAudio.baseHit(bossHit, life > 0 && life <= danger && lifeBeforeHits > danger);
