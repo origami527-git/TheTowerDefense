@@ -4,7 +4,8 @@ function createAccountController({get, t, getProgress, applyProgress, hasActiveR
   const accountForm = get("account-form");
   const accountMessage = get("account-message");
   const cloudStatus = get("cloud-status");
-  let cloudStatusMessage = [];
+  let cloudStatusMessage = "";
+  let cloudStatusTimer;
   let accountBusy = false;
   let accountOpened = false;
   let cloudSaving = false;
@@ -49,14 +50,16 @@ function createAccountController({get, t, getProgress, applyProgress, hasActiveR
     }
   }
 
-  function showCloudStatus(...message) {
+  function showCloudStatus(message = "", duration = 0) {
+    clearTimeout(cloudStatusTimer);
     cloudStatusMessage = message;
     renderCloudStatus();
+    if (duration) cloudStatusTimer = setTimeout(() => showCloudStatus(), duration);
   }
 
   function renderCloudStatus() {
-    const [template = "", ...values] = cloudStatusMessage;
-    const message = t(template, ...values);
+    const message = cloudStatusMessage ? t(cloudStatusMessage)
+      : cloudAccount ? t("{0}でログイン中", cloudAccount.username) : "";
     cloudStatus.hidden = !message;
     cloudStatus.textContent = message;
   }
@@ -69,8 +72,7 @@ function createAccountController({get, t, getProgress, applyProgress, hasActiveR
       applyProgress(data);
     }
     updateAccountControls();
-    if (cloudAccount) showCloudStatus("{0}でログイン中。10ウェーブ突破ごとと、敗北・リセット時にクラウド保存します。", cloudAccount.username);
-    else showCloudStatus();
+    showCloudStatus();
   }
 
   async function restoreCloudSession() {
@@ -106,12 +108,12 @@ function createAccountController({get, t, getProgress, applyProgress, hasActiveR
         if (pendingCloudSave === snapshot) pendingCloudSave = null;
       }
       accountMessage.textContent = t("クラウドに保存しました。");
-      showCloudStatus("クラウドに保存しました。");
+      showCloudStatus("クラウドに保存しました。", 3000);
     } catch (error) {
       cloudIssue = ["save_conflict", "session_expired", "invalid_save"].includes(error.message) ? error.message : "network";
       const message = accountErrors[cloudIssue] ?? "クラウドに保存できませんでした。アカウント画面から再試行できます。";
       accountMessage.textContent = t(message);
-      showCloudStatus(message);
+      showCloudStatus(message, 8000);
     } finally {
       cloudSaving = false;
       updateAccountControls();
@@ -147,7 +149,7 @@ function createAccountController({get, t, getProgress, applyProgress, hasActiveR
         cloudIssue = data.version === cloudAccount.version ? "" : "save_conflict";
         if (cloudIssue) {
           accountMessage.textContent = t(accountErrors[cloudIssue]);
-          showCloudStatus(accountErrors[cloudIssue]);
+          showCloudStatus(accountErrors[cloudIssue], 8000);
         } else {
           accountMessage.textContent = "";
           accountDialog.close();

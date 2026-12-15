@@ -264,7 +264,7 @@ const englishText = {
   "ログインの有効期限が切れました。同じアカウントでログインしてください。":"Your session expired. Log in to the same account again.",
   "進行データを保存できませんでした。":"Could not save your progress.",
   "アカウント":"Account",
-  "{0}でログイン中。10ウェーブ突破ごとと、敗北・リセット時にクラウド保存します。":"Logged in as {0}. Progress is saved to the cloud every 10 waves cleared, on defeat, and on manual reset.",
+  "{0}でログイン中":"Logged in as {0}",
   "クラウドに保存中…":"Saving to the cloud…",
   "クラウドに保存しました。":"Saved to the cloud.",
   "クラウドに保存できませんでした。アカウント画面から再試行できます。":"Cloud save failed. You can retry from the account screen.",
