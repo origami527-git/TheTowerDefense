@@ -1037,11 +1037,15 @@ for (const upgrade of upgrades) {
 
 function refresh() {
   const debugMode = isDebugMode();
+  const levelTwoAvailable = debugMode || wave >= 100;
   const levelThreeAvailable = debugMode || wave >= 200;
-  const levelFiveAvailable = debugMode || wave >= 300;
-  get("placement-level-control").hidden = !levelThreeAvailable;
-  placementLevel.options[1].hidden = placementLevel.options[1].disabled = !levelThreeAvailable;
-  placementLevel.options[2].hidden = placementLevel.options[2].disabled = !levelFiveAvailable;
+  const levelFourAvailable = debugMode || wave >= 300;
+  const levelFiveAvailable = debugMode || wave >= 400;
+  get("placement-level-control").hidden = !levelTwoAvailable;
+  placementLevel.options[1].hidden = placementLevel.options[1].disabled = !levelTwoAvailable;
+  placementLevel.options[2].hidden = placementLevel.options[2].disabled = !levelThreeAvailable;
+  placementLevel.options[3].hidden = placementLevel.options[3].disabled = !levelFourAvailable;
+  placementLevel.options[4].hidden = placementLevel.options[4].disabled = !levelFiveAvailable;
   if (placementLevel.selectedOptions[0].disabled) placementLevel.value = "1";
   refreshRewardButton();
   get("reset-upgrades").disabled = !upgrades.some(({id}) => progress[id] > 0);
