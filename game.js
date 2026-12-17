@@ -2191,7 +2191,7 @@ function frame(now) {
     const dt = Math.min(.05, (now - previous) / 1000);
     for (let step = 0; step < gameSpeed; step++) update(dt);
   }
-  towerAudio.updateMusic(phase !== "lost");
+  towerAudio.updateMusic(phase !== "lost", currentCourse);
   previous = now;
   if (damageRankingDirty) renderDamageRanking();
   requestAnimationFrame(frame);
