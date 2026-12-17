@@ -57,6 +57,11 @@ export async function findSession(db, token) {
   `).bind(token).first();
 }
 
+const achievementKeys = ["totalKills", "bossKills", "totalMerges", "highestTower", "flawlessWave"];
+function achievementStats(data) {
+  return Object.fromEntries(achievementKeys.map(key => [key, data[key] ?? 0]));
+}
+
 function parseProgress(progress) {
   if (!progress || typeof progress !== "object") return null;
   const keys = ["crystals", "bestWave", "bestWaveRavine", "crystalRemainder", "freeUpgradeCost", ...upgradeKeys];
@@ -69,7 +74,9 @@ function parseProgress(progress) {
     if (!Number.isSafeInteger(progress.bestWaveVolcano) || progress.bestWaveVolcano < 0) return null;
     keys.push("bestWaveVolcano");
   }
-  return Object.fromEntries(keys.map(key => [key, progress[key]]));
+  const stats = achievementStats(progress);
+  if (!Object.values(stats).every(value => Number.isSafeInteger(value) && value >= 0)) return null;
+  return {...Object.fromEntries(keys.map(key => [key, progress[key]])), ...stats};
 }
 
 function readObject(value) {
@@ -88,6 +95,7 @@ async function readSave(db, user) {
     crystals:row.crystal, bestWave:row.max_wave,
     bestWaveRavine:wave.bestWaveRavine ?? 0, bestWaveVolcano:wave.bestWaveVolcano ?? 0,
     crystalRemainder:wave.crystalRemainder ?? 0,
+    ...achievementStats(wave),
     freeUpgradeCost:upgrades.freeUpgradeCost ?? 0,
     ...Object.fromEntries(upgradeKeys.map(key => [key, upgrades[key] ?? 0]))
   });
@@ -145,7 +153,8 @@ async function writeSave(db, user, body) {
   const {version} = body;
   if (!progress || !Number.isSafeInteger(version) || version < 0) return reply({error:"invalid_save"}, 400);
   const wave = JSON.stringify({bestWaveRavine:progress.bestWaveRavine,
-    bestWaveVolcano:progress.bestWaveVolcano, crystalRemainder:progress.crystalRemainder});
+    bestWaveVolcano:progress.bestWaveVolcano, crystalRemainder:progress.crystalRemainder,
+    ...achievementStats(progress)});
   const upgrades = JSON.stringify({
     freeUpgradeCost:progress.freeUpgradeCost,
     ...Object.fromEntries(upgradeKeys.map(key => [key, progress[key]]))

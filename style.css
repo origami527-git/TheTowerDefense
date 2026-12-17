@@ -476,6 +476,32 @@ h2 { font-size:1rem; margin:0 0 12px; }
   color:inherit;
 }
 #defeat::backdrop,#debug-confirm::backdrop,#tower-unlock::backdrop,#wave-rewards::backdrop,#game-manual::backdrop,#account-dialog::backdrop,#leaderboard-dialog::backdrop { background:#0b1512c9; }
+#achievements {
+  width:min(510px, calc(100% - 24px)); max-height:82dvh; padding:0;
+  background:#12231e; color:inherit; border:1px solid #557366; border-radius:14px;
+}
+#achievements::backdrop { background:#0b1512c9; }
+.achievement-header {
+  display:flex; align-items:center; gap:12px; padding:14px 18px;
+  position:sticky; top:0; background:#203831; border-bottom:1px solid #39564c;
+}
+.achievement-header h2 { margin:0; font-size:1.15rem; }
+.achievement-header form { margin:0 0 0 auto; }
+#achievement-count,#achievement-list .earned strong { color:#ffe2a3; }
+#achievement-list { list-style:none; padding:0 18px; margin:0; }
+#achievement-list li {
+  display:grid; grid-template-columns:1fr auto; gap:5px 10px;
+  padding:13px 0; border-bottom:1px solid #39564c;
+}
+#achievement-list span { font-size:.82rem; color:#c4d7cd; font-variant-numeric:tabular-nums; }
+#achievement-list .earned span:first-of-type { color:#a8e9b2; }
+#achievement-list span:last-of-type,#achievement-list progress { grid-column:1/-1; }
+#achievement-list progress { width:100%; height:7px; accent-color:#82d9af; }
+#achievement-notice {
+  position:fixed; bottom:18px; left:50%; transform:translateX(-50%); z-index:200;
+  width:max-content; max-width:90vw; background:#203831; color:#ffe2a3; font-weight:700;
+  border:1px solid #dfbd81; padding:10px 18px; border-radius:12px; pointer-events:none;
+}
 #leaderboard-dialog { width:min(460px, calc(100% - 32px)); }
 #leaderboard-table { width:100%; margin:12px 0; border-collapse:collapse; }
 #leaderboard-table th,#leaderboard-table td { padding:6px 4px; border-bottom:1px solid #355144; text-align:left; }

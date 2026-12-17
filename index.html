@@ -24,6 +24,7 @@
 <div class="menu-panel">
 <button id="open-account" class="quiet" type="button" aria-haspopup="dialog">ログイン・新規登録</button>
 <button id="open-leaderboard" class="quiet" type="button" aria-haspopup="dialog">ランキング</button>
+<button id="open-achievements" class="quiet" type="button" aria-haspopup="dialog">実績</button>
 <button id="open-manual" class="quiet" type="button" aria-haspopup="dialog">遊び方</button>
 <button id="open-inquiry" class="quiet" type="button" aria-haspopup="dialog">お問い合わせ</button>
 <button id="open-settings" class="quiet" type="button" aria-haspopup="dialog">
@@ -203,6 +204,15 @@
   </div>
   <p id="account-message" class="hint" role="status"></p>
   <form method="dialog"><button class="quiet" type="submit">閉じる</button></form>
+</dialog>
+<div id="achievement-notice" role="status" hidden></div>
+<dialog id="achievements" aria-labelledby="achievements-title">
+  <div class="achievement-header">
+    <h2 id="achievements-title">実績</h2>
+    <strong id="achievement-count"></strong>
+    <form method="dialog"><button class="quiet" type="submit">閉じる</button></form>
+  </div>
+  <ul id="achievement-list"></ul>
 </dialog>
 <dialog id="game-manual" aria-labelledby="game-manual-title">
   <h2 id="game-manual-title">遊び方</h2>
