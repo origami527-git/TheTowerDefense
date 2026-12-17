@@ -177,6 +177,7 @@ const upgrades = [
   ...towerUpgrades
 ];
 const initialProgress = {crystals:0, crystalRemainder:0, bestWave:0, bestWaveRavine:0, bestWaveVolcano:0, freeUpgradeCost:0};
+Object.assign(initialProgress, {totalKills:0, bossKills:0, totalMerges:0, highestTower:0, flawlessWave:0});
 for (const {id} of upgrades) initialProgress[id] = 0;
 const progress = {...initialProgress};
 let storageAvailable = true;
@@ -218,10 +219,76 @@ let mergeSource = null;
 let draggedCell = null;
 let debugBestWaves = null;
 function isDebugMode() { return debugBestWaves !== null; }
+const get = id => document.getElementById(id);
+let baseDamaged = false;
+const achievements = [
+  ["bestWave", 10, "駆け出しの指揮官", "翠嶺の最高ウェーブ"],
+  ["bestWave", 50, "翠の守護者", "翠嶺の最高ウェーブ"],
+  ["bestWave", 100, "百戦錬磨", "翠嶺の最高ウェーブ"],
+  ["bestWaveRavine", 10, "峡谷の探索者", "晶石峡谷の最高ウェーブ"],
+  ["bestWaveRavine", 100, "峡谷の覇者", "晶石峡谷の最高ウェーブ"],
+  ["bestWaveVolcano", 10, "炎の試練", "熔岩回廊の最高ウェーブ"],
+  ["bestWaveVolcano", 100, "灼熱の帝王", "熔岩回廊の最高ウェーブ"],
+  ["totalKills", 1000, "千体撃破", "敵の累計討伐数"],
+  ["bossKills", 1, "初めての大物", "ボスの累計討伐数"],
+  ["bossKills", 100, "竜殺し", "ボスの累計討伐数"],
+  ["totalMerges", 100, "合成職人", "累計合成回数"],
+  ["highestTower", 10, "限界突破", "タワーの最高レベル"],
+  ["flawlessWave", 30, "鉄壁の守護者", "第1ウェーブから基地を無傷で守り抜いたウェーブ数"]
+];
+const achievementDialog = get("achievements");
+const achievementNotice = get("achievement-notice");
+let noticeTimer;
+
+function renderAchievements() {
+  let completed = 0;
+  const rows = achievements.map(([key, goal, name, condition]) => {
+    const value = Math.min(progress[key], goal);
+    const row = document.createElement("li");
+    const title = document.createElement("strong");
+    const detail = document.createElement("span");
+    const count = document.createElement("span");
+    const meter = document.createElement("progress");
+    title.textContent = t(name);
+    detail.textContent = t(condition);
+    count.textContent = value + " / " + goal;
+    meter.max = goal;
+    meter.value = value;
+    meter.setAttribute("aria-label", t(name));
+    if (value === goal) {
+      completed++;
+      row.className = "earned";
+      count.textContent = "✓ " + t("達成済み") + " · " + count.textContent;
+    }
+    row.append(title, count, detail, meter);
+    return row;
+  });
+  get("achievement-count").textContent = completed + " / " + achievements.length;
+  get("achievement-list").replaceChildren(...rows);
+}
+
+get("open-achievements").onclick = () => {
+  renderAchievements();
+  achievementDialog.showModal();
+};
+
+function recordStat(key, value) {
+  if (isDebugMode() || value <= progress[key]) return;
+  const previous = progress[key];
+  progress[key] = value;
+  if (achievementDialog.open) renderAchievements();
+  for (const [stat, goal, name] of achievements) {
+    if (stat !== key || previous >= goal || value < goal) continue;
+    const message = t("実績達成！ {0}", t(name));
+    achievementNotice.textContent = achievementNotice.hidden ? message : achievementNotice.textContent + " · " + message;
+    achievementNotice.hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { achievementNotice.hidden = true; }, 3500);
+  }
+}
 let hoveredCell = null;
 let focusedCell = null;
 let supportPreview = [];
-const get = id => document.getElementById(id);
 const towerAudio = createTowerAudio(get("tower-sound"), t, get("tower-music"));
 const placementLevel = get("placement-level");
 const resourceDisplays = ["gold", "crystals"].map(id => {
@@ -275,7 +342,10 @@ function updateSpeedButton() {
 let autoWave = false;
 let nextWaveTimer;
 let healerPending = false;
-let gold, life, wave, selected, phase, remaining, spawnIn, towers, enemies, shots;
+let healerSlots = new Set();
+let slimeRush = false;
+let gold, life, wave, selected, phase, spawnIn, towers, enemies, shots;
+let spawnOrder = [];
 let runStartingGold;
 let cannonballs = [];
 let maxLife;
@@ -860,6 +930,10 @@ function createCell(_, index) {
       renderPurchaseRanking();
     }
     placeTower(cell, {type,cooldown:0,level});
+    if (!isDebugMode() && level > progress.highestTower) {
+      recordStat("highestTower", level);
+      saveProgress();
+    }
     towers.push(cell.tower);
     towerAudio.build();
     damageRankingDirty = true;
@@ -880,8 +954,8 @@ function recordBestWave() {
   const previousBest = getBestWave();
   if (wave <= previousBest) return [];
   const key = bestWaveKey();
-  const records = debugBestWaves ?? progress;
-  records[key] = wave;
+  if (isDebugMode()) debugBestWaves[key] = wave;
+  else recordStat(key, wave);
   if (key !== "bestWave") return [];
   return types.filter(({unlockWave}) => unlockWave > previousBest && unlockWave <= wave);
 }
@@ -1007,6 +1081,11 @@ function mergeTowers(source, target) {
   towers = towers.filter(tower => tower !== source.tower);
   clearTower(source);
   target.tower.level++;
+  if (!isDebugMode()) {
+    recordStat("totalMerges", progress.totalMerges + 1);
+    recordStat("highestTower", target.tower.level);
+    saveProgress();
+  }
   towerAudio.merge();
   target.showTower(true);
   selectMergeSource(null);
@@ -1118,6 +1197,7 @@ function refreshUpgrades() {
 }
 
 function reset() {
+  baseDamaged = false;
   document.body.classList.remove("base-under-attack");
   embers.clear();
   if (waveRewardsDialog.open) waveRewardsDialog.close();
@@ -1157,6 +1237,79 @@ function reset() {
   note("タワーを配置して、第1ウェーブを始めましょう。");
 }
 
+// Original slots determine enemy types. Pop from the end so slot 1 stays last.
+function createSpawnOrder(wave) {
+  const count = Math.min(wave >= 100 ? 32 : 28, 5 + wave);
+  const order = Array.from({length:count}, (_, i) => i + 1);
+  // Disjoint adjacent swaps keep enemies within one slot of their original timing.
+  // Multiples of 4 and 3 reserve heavy and fast slots respectively.
+  const nextToSame = (a, b) => (a % 4 === 0 && b % 4 === 0) ||
+    (a % 3 === 0 && b % 3 === 0);
+  for (let i = 1; i < count - 1; i++) {
+    if (Math.random() < .5) continue;
+    const left = order[i], right = order[i + 1];
+    if (nextToSame(order[i - 1], right) || nextToSame(left, order[i + 2])) continue;
+    order[i] = right;
+    order[i + 1] = left;
+    i++;
+  }
+  return order;
+}
+
+function isFastSlot(slot, course) {
+  return slot % 3 === 0 && slot % 4 !== 0 && !(course === "volcano" && slot === 6);
+}
+
+function tryFastRush(order, course) {
+  const fast = [];
+  order.forEach((slot, index) => {
+    if (isFastSlot(slot, course)) fast.push(index);
+  });
+  if (fast.length < 3) return false;
+  // Try nearby runners without bringing heavy enemies together.
+  const start = Math.floor(Math.random() * (fast.length - 2));
+  for (let offset = 0; offset < fast.length - 2; offset++) {
+    const i = (start + offset) % (fast.length - 2);
+    const [first, middle, last] = fast.slice(i, i + 3);
+    const candidate = order.slice();
+    for (const index of [last, middle, first]) candidate.splice(index, 1);
+    candidate.splice(middle - 1, 0, order[first], order[middle], order[last]);
+    if (candidate.some((slot, j) => slot % 4 === 0 && candidate[j - 1] % 4 === 0)) continue;
+    order.splice(0, order.length, ...candidate);
+    return true;
+  }
+  return false;
+}
+
+function planRush(order, wave, course, healers) {
+  if (wave < 10 || Math.random() >= .2) return "";
+  const roll = Math.random();
+  const slime = course !== "ravine" && roll < 1 / 3;
+  const heavy = !slime && roll < (course === "ravine" ? .5 : 2 / 3);
+  if (slime || heavy) {
+    // Slots 10 and 13 are ordinary enemies. Keep treasure and map specials intact.
+    const group = slime ? [5, 10, 13] : [8, 12];
+    // The higher index spawns first. Keep the pair uninterrupted by healers.
+    if (heavy && healers.has(12)) group.reverse();
+    if (slime || !healers.has(group[1])) {
+      const rest = order.filter(slot => !group.includes(slot));
+      for (const index of [8, 7, 9, 6, 10]) {
+        const candidate = rest.slice();
+        candidate.splice(index, 0, ...group);
+        const crowded = candidate.some((slot, i) => {
+          const prev = candidate[i - 1];
+          if (slot % 4 === 0 && prev % 4 === 0) return !heavy || i !== index + 1;
+          return isFastSlot(slot, course) && isFastSlot(prev, course);
+        });
+        if (crowded) continue;
+        order.splice(0, order.length, ...candidate);
+        return slime ? "slime" : "heavy";
+      }
+    }
+  }
+  return tryFastRush(order, course) ? "fast" : "";
+}
+
 function startWave() {
   if (phase !== "ready") return;
   clearTimeout(nextWaveTimer);
@@ -1169,14 +1322,23 @@ function startWave() {
     ], 850);
   }
   applyWaveRewards();
-  remaining = Math.min(wave >= 100 ? 32 : 28, 5 + wave);
+  spawnOrder = createSpawnOrder(wave);
+  healerSlots = new Set(spawnOrder.filter(slot =>
+    currentCourse !== "ravine" && wave >= 20 && slot % 4 === 0 && Math.random() < .5));
+  const rush = planRush(spawnOrder, wave, currentCourse, healerSlots);
+  slimeRush = rush === "slime";
   healerPending = false;
   spawnIn = 0;
   phase = "running";
   renderSelectedRewards();
   refresh();
   updateTowerDetails();
-  note(t("第{0}ウェーブの敵が接近中。", wave));
+  const messages = {
+    fast:"第{0}ウェーブ：高速敵ラッシュ！",
+    heavy:"第{0}ウェーブ：重装兵ラッシュ！",
+    slime:"第{0}ウェーブ：スライム大量発生！"
+  };
+  note(t(messages[rush] ?? "第{0}ウェーブの敵が接近中。", wave));
 }
 start.onclick = startWave;
 
@@ -1390,19 +1552,19 @@ function volcanoSprite(key) {
   return sprite;
 }
 
-function spawn(healer, splitFrom, splitProgress = 0) {
+function spawn({slot, healer = false, splitFrom, splitProgress = 0}) {
   const volcano = currentCourse === "volcano";
   const ravine = currentCourse === "ravine";
   const scheduled = !healer && !splitFrom;
-  const fireFox = volcano && scheduled && remaining === 6;
-  const boss = scheduled && remaining === 1;
-  const heavy = scheduled && wave >= 3 && remaining % 4 === 0;
-  const fast = !fireFox && scheduled && !heavy && wave >= 2 && remaining % 3 === 0;
-  const specialSlot = scheduled && wave >= 10 && remaining === 5;
-  const splitter = !ravine && specialSlot;
+  const fireFox = volcano && scheduled && slot === 6;
+  const boss = scheduled && slot === 1;
+  const heavy = scheduled && wave >= 3 && slot % 4 === 0;
+  const fast = scheduled && wave >= 2 && isFastSlot(slot, currentCourse);
+  const specialSlot = scheduled && wave >= 10 && slot === 5;
+  const splitter = !ravine && (specialSlot || (slimeRush && (slot === 10 || slot === 13)));
   const resonator = ravine && specialSlot;
-  const metal = ravine && scheduled && wave >= 20 && remaining === 11;
-  const treasure = scheduled && wave >= 15 && remaining === 7 && Math.random() < .03;
+  const metal = ravine && scheduled && wave >= 20 && slot === 11;
+  const treasure = scheduled && wave >= 15 && slot === 7 && Math.random() < .03;
   const usesRavineSprite = ravine && !treasure;
   const baseHp = 45 + 11.8 * (wave - 1) + Math.max(0, wave - 10) ** 1.75;
   const hp = metal ? 100 : splitFrom ? splitFrom.maxHp * .25 :
@@ -1453,6 +1615,7 @@ function spawn(healer, splitFrom, splitProgress = 0) {
   const [x, y] = path[0];
   const enemy = {
     el, boss, heavy, splitter, treasure, resonator, metal, fireFox, hp, maxHp:hp,
+    singleSplit:splitter && slimeRush,
     acceleratesWhenHurt:ravine && fast,
     speed:boss ? .72 : (heavy || healer) ? .85 : fast ? 2.45 : fireFox ? 1.85 : treasure ? 2.1 : splitFrom ? 1.7 : 1.48,
     slow:0, progress:splitProgress, x, y,
@@ -1875,13 +2038,14 @@ function update(dt) {
     changed = true;
   }
   spawnIn -= dt;
-  if (remaining > 0 && spawnIn <= 0) {
-    spawn(healerPending);
+  if (spawnOrder.length && spawnIn <= 0) {
     if (healerPending) {
+      spawn({healer:true});
       healerPending = false;
     } else {
-      healerPending = currentCourse !== "ravine" && wave >= 20 && remaining % 4 === 0 && Math.random() < .5;
-      remaining--;
+      const slot = spawnOrder.pop();
+      spawn({slot});
+      healerPending = healerSlots.has(slot);
     }
     spawnIn = .72;
   }
@@ -2085,6 +2249,7 @@ function update(dt) {
     if (enemy.boss && activeRewards.has("boss-purse")) gold += 5;
     if (enemy.treasure) note(t("宝運びを撃破。 {0} Gを獲得しました。", enemy.reward));
     kills++;
+    if (enemy.boss) recordStat("bossKills", progress.bossKills + 1);
     if (enemy.boss) burstBoss(enemy);
     if (enemy.splitter) defeatedSlimes.push(enemy);
     if (enemy.resonator) {
@@ -2100,22 +2265,25 @@ function update(dt) {
   });
   document.body.classList.toggle("base-under-attack", life > 0 && baseUnderAttack);
   if (life < lifeBeforeHits) {
+    baseDamaged = true;
     const danger = maxLife * .2;
     towerAudio.baseHit(bossHit, life > 0 && life <= danger && lifeBeforeHits > danger);
   }
   for (const slime of defeatedSlimes) {
     const spacing = .4;
     const center = Math.max(spacing, Math.min(path.length - 1 - spacing, slime.progress));
-    spawn(false, slime, center - spacing);
-    spawn(false, slime, center);
-    spawn(false, slime, center + spacing);
+    // Three parents each release one mini instead of one parent releasing three.
+    for (const splitProgress of slime.singleSplit ? [center] : [center - spacing, center, center + spacing]) {
+      spawn({splitFrom:slime, splitProgress});
+    }
   }
   if (kills) {
+    recordStat("totalKills", progress.totalKills + kills);
     const credit = progress.crystalRemainder + kills;
     progress.crystals += Math.floor(credit / killsPerCrystal);
     progress.crystalRemainder = credit % killsPerCrystal;
   }
-  const cleared = life > 0 && !remaining && !enemies.length;
+  const cleared = life > 0 && !spawnOrder.length && !enemies.length;
   if (life === 0 || cleared) {
     for (const ember of embers.values()) ember.el.remove();
     embers.clear();
@@ -2137,6 +2305,7 @@ function update(dt) {
     account.queueCloudSave();
     changed = true;
   } else if (cleared) {
+    if (!baseDamaged) recordStat("flawlessWave", wave);
     phase = "ready";
     renderSelectedRewards();
     const recovered = life < maxLife;
@@ -2217,7 +2386,7 @@ get("game-language").onchange = event => {
 account.restoreCloudSession();
 let previous;
 function frame(now) {
-  const paused = account.pausesGame();
+  const paused = account.pausesGame() || achievementDialog.open;
   if (previous !== undefined && !paused) {
     const dt = Math.min(.05, (now - previous) / 1000);
     for (let step = 0; step < gameSpeed; step++) update(dt);
