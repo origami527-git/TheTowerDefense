@@ -222,7 +222,7 @@ let hoveredCell = null;
 let focusedCell = null;
 let supportPreview = [];
 const get = id => document.getElementById(id);
-const towerAudio = createTowerAudio(get("tower-sound"), t);
+const towerAudio = createTowerAudio(get("tower-sound"), t, get("tower-music"));
 const placementLevel = get("placement-level");
 const resourceDisplays = ["gold", "crystals"].map(id => {
   const original = get(id);
@@ -535,8 +535,6 @@ function towerPlacementCost(type, level) {
 const choices = types.map((type, index) => {
   const button = document.createElement("button");
   button.className = "pick";
-  button.style.setProperty("--accent", type.color);
-  button.style.setProperty("--preview", `url("towers/${towerSpriteTypes[index]}-lv1.png")`);
   button.textContent = t(type.name);
   const detail = document.createElement("span");
   const price = document.createTextNode("");
@@ -958,7 +956,6 @@ function placeTower(cell, tower) {
   cell.button.draggable = true;
   cell.button.style.setProperty("--tower", tower.type.color);
   cell.showTower();
-  cell.button.querySelector(".tower-sprite").classList.add("deployed");
 }
 
 function moveTower(source, target) {
@@ -1072,8 +1069,6 @@ function refresh() {
     button.disabled = locked || (!isDebugMode() && progress.crystals < cost);
   }
   get("life").textContent = life;
-  get("life").style.setProperty("--health", life / maxLife);
-  get("life").classList.toggle("critical", life <= maxLife * .2);
   get("best-wave").textContent = getBestWave() || "—";
   get("wave").textContent = wave + " / ∞";
   updateSpeedButton();
@@ -1150,12 +1145,6 @@ function startWave() {
   clearTimeout(nextWaveTimer);
   nextWaveTimer = undefined;
   wave++;
-  if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
-    get("wave").parentElement.animate([
-      { boxShadow:"inset 0 0 28px #78dcff80", borderColor:"#abedff" },
-      { boxShadow:"inset 0 0 0 transparent" }
-    ], 850);
-  }
   applyWaveRewards();
   remaining = Math.min(wave >= 100 ? 32 : 28, 5 + wave);
   healerPending = false;
@@ -2197,10 +2186,12 @@ get("game-language").onchange = event => {
 account.restoreCloudSession();
 let previous;
 function frame(now) {
-  if (previous !== undefined && !account.pausesGame()) {
+  const paused = account.pausesGame();
+  if (previous !== undefined && !paused) {
     const dt = Math.min(.05, (now - previous) / 1000);
     for (let step = 0; step < gameSpeed; step++) update(dt);
   }
+  towerAudio.updateMusic(phase !== "lost");
   previous = now;
   if (damageRankingDirty) renderDamageRanking();
   requestAnimationFrame(frame);

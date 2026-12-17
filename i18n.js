@@ -52,6 +52,8 @@ const englishText = {
   "ウェーブ開始":"Start wave",
   "防衛中":"Wave in progress",
   "効果音オン":"Sound on",
+  "BGMオン":"Music on",
+  "BGMオフ":"Music off",
   "効果音オフ":"Sound off",
   "早送り":"Fast-forward",
   "自動で次へ":"Auto-start",
