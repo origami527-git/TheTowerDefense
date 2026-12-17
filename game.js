@@ -2096,6 +2096,7 @@ function update(dt) {
     for (const enemy of enemies) enemy.el.remove();
     enemies = [];
     phase = "lost";
+    towerAudio.defeat();
     renderSelectedRewards();
     if (waveRewardsDialog.open) waveRewardsDialog.close();
     waveRewardStatus.hidden = true;
