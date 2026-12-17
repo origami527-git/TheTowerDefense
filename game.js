@@ -535,6 +535,8 @@ function towerPlacementCost(type, level) {
 const choices = types.map((type, index) => {
   const button = document.createElement("button");
   button.className = "pick";
+  button.style.setProperty("--accent", type.color);
+  button.style.setProperty("--preview", `url("towers/${towerSpriteTypes[index]}-lv1.png")`);
   button.textContent = t(type.name);
   const detail = document.createElement("span");
   const price = document.createTextNode("");
@@ -956,6 +958,7 @@ function placeTower(cell, tower) {
   cell.button.draggable = true;
   cell.button.style.setProperty("--tower", tower.type.color);
   cell.showTower();
+  cell.button.querySelector(".tower-sprite").classList.add("deployed");
 }
 
 function moveTower(source, target) {
@@ -1030,8 +1033,8 @@ for (const upgrade of upgrades) {
     else progress.crystals -= cost;
     progress[id]++;
     saveProgress();
-    refresh();
-    note(t("{0}を強化しました。次の挑戦から有効です。", upgradeLabel(upgrade)));
+    refreshUpgrades();
+    note(t(wave === 0 ? "{0}を強化しました。すぐに反映されます。" : "{0}を強化しました。次の挑戦から有効です。", upgradeLabel(upgrade)));
   };
 }
 
@@ -1069,6 +1072,8 @@ function refresh() {
     button.disabled = locked || (!isDebugMode() && progress.crystals < cost);
   }
   get("life").textContent = life;
+  get("life").style.setProperty("--health", life / maxLife);
+  get("life").classList.toggle("critical", life <= maxLife * .2);
   get("best-wave").textContent = getBestWave() || "—";
   get("wave").textContent = wave + " / ∞";
   updateSpeedButton();
@@ -1088,6 +1093,28 @@ function refresh() {
   for (const {button, road} of cells) {
     button.disabled = road || phase === "lost";
   }
+}
+
+function applyPermanentUpgrades(spentGold) {
+  runStartingGold = startingGold + progress["starting-funds"];
+  gold = runStartingGold - spentGold;
+  maxLife = 15 + progress.armor * 2;
+  life = maxLife;
+  attackMultiplier = 1 + progress.power * powerBonusPercent / 100;
+  for (const {type, id} of towerUpgrades) {
+    const multiplier = 1 + progress[id] * towerUpgradeBonusPercent / 100;
+    const upgradesAttack = !type.slow && !type.knockback && !type.sunder;
+    towerAttackMultipliers.set(type, upgradesAttack ? multiplier : 1);
+    towerEffectMultipliers.set(type, upgradesAttack ? 1 : multiplier);
+  }
+}
+
+function refreshUpgrades() {
+  if (wave === 0) {
+    applyPermanentUpgrades(runStartingGold - gold);
+    updateTowerDetails();
+  }
+  refresh();
 }
 
 function reset() {
@@ -1114,19 +1141,9 @@ function reset() {
   focusedCell = null;
   selectMergeSource(null);
   draggedCell = null;
-  runStartingGold = startingGold + progress["starting-funds"];
-  gold = runStartingGold;
+  applyPermanentUpgrades(0);
   defenseIncomeCredit = 0;
   combatTime = 0;
-  maxLife = 15 + progress.armor * 2;
-  life = maxLife;
-  attackMultiplier = 1 + progress.power * powerBonusPercent / 100;
-  for (const {type, id} of towerUpgrades) {
-    const multiplier = 1 + progress[id] * towerUpgradeBonusPercent / 100;
-    const upgradesAttack = !type.slow && !type.knockback && !type.sunder;
-    towerAttackMultipliers.set(type, upgradesAttack ? multiplier : 1);
-    towerEffectMultipliers.set(type, upgradesAttack ? 1 : multiplier);
-  }
   wave = 0;
   selected = 0;
   phase = "ready";
@@ -1145,6 +1162,12 @@ function startWave() {
   clearTimeout(nextWaveTimer);
   nextWaveTimer = undefined;
   wave++;
+  if (window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches) {
+    get("wave").parentElement.animate?.([
+      { boxShadow:"inset 0 0 28px #78dcff80", borderColor:"#abedff" },
+      { boxShadow:"inset 0 0 0 transparent" }
+    ], 850);
+  }
   applyWaveRewards();
   remaining = Math.min(wave >= 100 ? 32 : 28, 5 + wave);
   healerPending = false;
@@ -1251,12 +1274,19 @@ get("reset-upgrades").onclick = () => {
     return total + level * (permanentCost(0) + permanentCost(level - 1)) / 2;
   }, 0);
   const refund = totalCost - progress.freeUpgradeCost;
-  if (!window.confirm(t("永続強化をすべてLv.0に戻し、クリスタルを{0}個返却します。効果の変更は次の挑戦から有効です。リセットしますか？", refund))) return;
+  const resetBoard = wave === 0 && runStartingGold - gold > startingGold;
+  const message = wave !== 0
+    ? "永続強化をすべてLv.0に戻し、クリスタルを{0}個返却します。効果の変更は次の挑戦から有効です。リセットしますか？"
+    : resetBoard
+      ? "強化分の初期資金を使用済みです。配置をすべて解除して建設費を戻し、永続強化をすべてLv.0に戻してクリスタルを{0}個返却しますか？"
+      : "永続強化を今すぐすべてLv.0に戻し、クリスタルを{0}個返却しますか？";
+  if (!window.confirm(t(message, refund))) return;
   for (const {id} of upgrades) progress[id] = 0;
   progress.freeUpgradeCost = 0;
   progress.crystals += refund;
   saveProgress();
-  refresh();
+  if (resetBoard) reset();
+  else refreshUpgrades();
   note(t("永続強化をリセットし、クリスタルを{0}個返却しました。", refund));
 };
 const settingsDialog = get("settings-dialog");
