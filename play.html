@@ -1,0 +1,267 @@
+﻿<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>翠の砦</title>
+<link rel="stylesheet" href="style.css">
+
+<script src="i18n.js" defer></script>
+<script src="account.js" defer></script>
+<script src="inquiries.js" defer></script>
+<script src="tower-audio.js" defer></script>
+<script src="game.js" defer></script>
+</head>
+<body>
+<main>
+<header>
+<div><p class="eyebrow">TOWER DEFENSE</p><h1><button id="debug-open" type="button" aria-haspopup="dialog">翠の砦</button></h1></div>
+<div class="header-actions">
+<button id="reset" class="quiet" type="button">リセット</button>
+<details id="header-menu">
+<summary class="quiet">メニュー</summary>
+<div class="menu-panel">
+<a href="index.html" target="_blank" rel="noopener" style="color:inherit;padding:10px">公式サイト・攻略 ↗</a>
+<button id="open-account" class="quiet" type="button" aria-haspopup="dialog">ログイン・新規登録</button>
+<button id="open-leaderboard" class="quiet" type="button" aria-haspopup="dialog">ランキング</button>
+<button id="open-achievements" class="quiet" type="button" aria-haspopup="dialog">実績</button>
+<button id="open-manual" class="quiet" type="button" aria-haspopup="dialog">遊び方</button>
+<button id="open-inquiry" class="quiet" type="button" aria-haspopup="dialog">お問い合わせ</button>
+<button id="open-settings" class="quiet" type="button" aria-haspopup="dialog">
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+    <path d="M10 2h4l.5 2.5 1.5.6 2.1-1.4 2.2 2.2L18.9 8l.6 1.5 2.5.5v4l-2.5.5-.6 1.5 1.4 2.1-2.2 2.2-2.1-1.4-1.5.6L14 22h-4l-.5-2.5-1.5-.6-2.1 1.4-2.2-2.2L5.1 16l-.6-1.5L2 14v-4l2.5-.5L5.1 8 3.7 5.9l2.2-2.2L8 5.1l1.5-.6Z"/>
+    <circle cx="12" cy="12" r="3.5"/>
+  </svg>
+  設定
+</button>
+</div>
+</details>
+</div>
+</header>
+<p id="cloud-status" class="hint" role="status" hidden></p>
+<section class="stats" aria-label="戦況">
+<div class="resource-stat"><span>ゴールド</span><strong id="gold"></strong><img src="assets/ui/gold.png" width="32" height="32" alt=""></div>
+<div class="resource-stat"><span>クリスタル</span><strong id="crystals"></strong><img src="assets/ui/crystal.png" width="32" height="32" alt=""></div>
+<div>基地耐久<strong id="life"></strong></div>
+<div>ウェーブ<strong id="wave"></strong></div>
+<div>最高ウェーブ<strong id="best-wave"></strong></div>
+</section>
+<div class="floating-resources">
+<div id="floating-gold" class="floating-resource" hidden><img src="assets/ui/gold.png" width="20" height="20" alt="ゴールド"><strong></strong></div>
+<div id="floating-crystals" class="floating-resource" hidden><img src="assets/ui/crystal.png" width="20" height="20" alt="クリスタル"><strong></strong></div>
+</div>
+<div class="layout">
+<section class="field" aria-label="戦場">
+<div class="legend"><span id="entrance-label">西門 · 敵の入口</span><span id="base-label">東門 · 防衛基地</span>
+<select id="course" aria-label="マップと盤面の向き">
+<optgroup label="第1マップ · 翠嶺"><option value="landscape">翠嶺（横長）</option><option value="portrait">翠嶺（縦長）</option></optgroup>
+<optgroup label="第2マップ"><option value="ravine">晶石峡谷</option></optgroup>
+<optgroup label="第3マップ"><option value="volcano">熔岩回廊</option></optgroup>
+</select>
+</div>
+<div id="board-viewport" role="region" aria-label="盤面">
+<div id="board"><canvas id="terrain" width="192" height="128" aria-hidden="true"></canvas><div id="tiles"></div><div id="tower-range" aria-hidden="true" hidden></div><div id="effects" aria-hidden="true"></div></div>
+</div>
+<div class="wave-controls" role="group" aria-label="ウェーブ操作">
+<button id="start" type="button">ウェーブ開始</button>
+<button id="fast-forward" class="quiet" type="button" aria-pressed="false" aria-describedby="speed-limit">早送り <span>1×</span></button>
+<button id="auto-wave" type="button" aria-pressed="false">自動で次へ <span aria-hidden="true">オフ</span></button>
+<button id="open-wave-rewards" class="quiet" type="button" aria-haspopup="dialog" hidden>報酬を選ぶ</button>
+</div>
+<p id="wave-reward-status" class="hint" role="status" hidden></p>
+<p id="speed-limit" class="hint" hidden></p>
+<p id="status" role="status"></p>
+<details class="message-history">
+<summary>メッセージ履歴</summary>
+<ul id="message-history"></ul>
+</details>
+<details id="selected-rewards" class="message-history" hidden>
+<summary>選択した報酬</summary>
+<ul id="selected-reward-list"></ul>
+</details>
+</section>
+<aside>
+<div class="sidebar-controls">
+<section class="construction">
+<h2>タワー建設</h2>
+<label id="placement-level-control" hidden>設置レベル
+  <select id="placement-level">
+    <option value="1">Lv. 1</option>
+    <option value="2" disabled hidden>Lv. 2</option>
+    <option value="3" disabled hidden>Lv. 3</option>
+    <option value="4" disabled hidden>Lv. 4</option>
+    <option value="5" disabled hidden>Lv. 5</option>
+  </select>
+</label>
+<div id="shop"></div>
+</section>
+<section class="upgrade-section" aria-labelledby="upgrade-title">
+<div class="upgrade-heading">
+<h2 id="upgrade-title">永続強化</h2>
+</div>
+<details class="progression">
+<summary>基本強化</summary>
+<p class="hint">敵を10体倒すごとに1クリスタル獲得。ウェーブ突破時にも獲得でき、ウェーブ数に応じて獲得量が増加します。</p>
+<button class="pick" id="power"></button>
+<button class="pick" id="armor"></button>
+<button class="pick" id="starting-funds" type="button"></button>
+</details>
+<details class="progression">
+<summary>タワー強化</summary>
+<div id="tower-upgrades"></div>
+</details>
+<button id="reset-upgrades" class="quiet" type="button">永続強化をリセット</button>
+</section>
+<p class="hint" id="save-warning" hidden>ブラウザに保存できません。進行はページを閉じるまで保持されます。</p>
+</div>
+<details class="tower-ranking" hidden>
+<summary>タワー別の累計ダメージ</summary>
+<ol id="damage-ranking"></ol>
+</details>
+<details class="tower-ranking" hidden>
+<summary>タワー別の購入金額</summary>
+<ol id="purchase-ranking"></ol>
+</details>
+</aside>
+</div>
+</main>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <h2 id="settings-title">設定</h2>
+  <div class="settings-options">
+    <label>言語<select id="game-language" aria-label="言語"><option value="ja" lang="ja">日本語</option><option value="en" lang="en">English</option></select></label>
+    <button id="tower-sound" class="quiet" type="button" aria-pressed="true">効果音オン</button>
+    <button id="tower-music" class="quiet" type="button" aria-pressed="true">BGMオン</button>
+  </div>
+  <details id="data-management">
+    <summary>データ管理</summary>
+    <p class="hint">この端末のゲーム進行データを削除します。ログイン中は削除できません。</p>
+    <button id="reset-all" class="quiet" type="button">全データ削除</button>
+  </details>
+  <form method="dialog"><button class="quiet" autofocus>閉じる</button></form>
+</dialog>
+<dialog id="inquiry-dialog" aria-labelledby="inquiry-title">
+  <h2 id="inquiry-title">お問い合わせ</h2>
+  <form id="inquiry-form">
+    <fieldset>
+      <label>お問い合わせ種別
+        <select name="category">
+          <option value="bug">不具合</option>
+          <option value="idea">要望</option>
+          <option value="other">その他</option>
+        </select>
+      </label>
+      <label>返信先メールアドレス（任意）
+        <input type="email" name="email" autocomplete="email" maxlength="254" pattern=".+@.+\..+">
+      </label>
+      <label>件名<input name="subject" required maxlength="115" pattern=".*\S.*"></label>
+      <label>本文<textarea name="message" required maxlength="4000" rows="5"></textarea></label>
+      <small>パスワードは記入しないでください。ログイン中はユーザーIDも送信されます。</small>
+    </fieldset>
+  </form>
+  <p id="inquiry-status" role="status"></p>
+  <div class="account-actions">
+    <button type="button" class="quiet" id="close-inquiry">閉じる</button>
+    <button type="submit" form="inquiry-form" id="send-inquiry">送信する</button>
+  </div>
+</dialog>
+<dialog id="leaderboard-dialog" aria-labelledby="leaderboard-title">
+  <h2 id="leaderboard-title">最高ウェーブランキング</h2>
+  <p class="hint">クラウドへ保存された記録の上位20件です。</p>
+  <label for="leaderboard-course">コース</label>
+  <select id="leaderboard-course">
+    <option value="suiryo">翠嶺</option>
+    <option value="ravine">晶石峡谷</option>
+    <option value="volcano">熔岩回廊</option>
+  </select>
+  <p id="leaderboard-status" class="hint" role="status"></p>
+  <table id="leaderboard-table" hidden>
+    <thead><tr><th scope="col">順位</th><th scope="col">ユーザー名</th><th scope="col">最高突破</th></tr></thead>
+    <tbody id="leaderboard-entries"></tbody>
+  </table>
+  <form method="dialog"><button class="quiet" type="submit">閉じる</button></form>
+</dialog>
+<dialog id="account-dialog" aria-labelledby="account-title">
+  <h2 id="account-title">クラウド保存</h2>
+  <p class="hint">ログイン中は10ウェーブ突破ごとと、敗北・リセット時に最高ウェーブ・クリスタル・永続強化を自動保存します。「今すぐ保存」で手動保存もできます。</p>
+  <form id="account-form">
+    <label>ユーザー名 <input name="username" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+"></label>
+    <p class="hint">半角英数字・アンダースコア、3〜24文字</p>
+    <label>パスワード <input name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128"></label>
+    <div class="account-actions">
+      <button class="quiet" type="submit" value="login">ログイン</button>
+      <button class="quiet" type="submit" value="register">新規登録</button>
+    </div>
+    <p class="hint">新規登録すると、ゲストの進捗を保存し、対戦の続きから遊べます。</p>
+  </form>
+  <div id="account-signed-in" hidden>
+    <p id="account-username"></p>
+    <div class="account-actions">
+      <button id="cloud-save-now" class="quiet" type="button">今すぐ保存</button>
+      <button id="cloud-retry" class="quiet" type="button" hidden>クラウド保存を再試行</button>
+      <button id="cloud-reload" class="quiet" type="button" hidden>クラウドの進行を読み込む</button>
+      <button id="account-logout" class="quiet" type="button">ログアウト</button>
+    </div>
+  </div>
+  <p id="account-message" class="hint" role="status"></p>
+  <form method="dialog"><button class="quiet" type="submit">閉じる</button></form>
+</dialog>
+<div id="achievement-notice" role="status" hidden></div>
+<dialog id="achievements" aria-labelledby="achievements-title">
+  <div class="achievement-header">
+    <h2 id="achievements-title">実績</h2>
+    <strong id="achievement-count"></strong>
+    <form method="dialog"><button class="quiet" type="submit">閉じる</button></form>
+  </div>
+  <ul id="achievement-list"></ul>
+</dialog>
+<dialog id="game-manual" aria-labelledby="game-manual-title">
+  <h2 id="game-manual-title">遊び方</h2>
+  <h3>基地を守る</h3>
+  <p>敵は入口から道を進み、基地に着くと攻撃します。基地耐久が0になるまで、できるだけ多くのウェーブを突破しましょう。</p>
+  <h3>建設と合成</h3>
+  <p>「タワー建設」で塔を選び、道以外の空きマスを押すと、ゴールドを使って建設できます。同じ種類・同じレベルの塔を順に選ぶか、ドラッグで重ねると合成できます。最大Lv.10です。</p>
+  <p>防衛前やウェーブの合間に「自動で次へ」をオフにすると、塔を選んで空きマスを押すか、ドラッグして無料で移動できます。</p>
+  <h3>ウェーブの進め方</h3>
+  <p>配置ができたら「ウェーブ開始」を押します。「自動で次へ」をオンにすると、突破後に次のウェーブが自動で始まります。突破するとゴールドとクリスタルを獲得し、基地耐久が1回復します。</p>
+  <h3>5ウェーブごとの報酬</h3>
+  <p>「報酬を選ぶ」から3つの候補のうち1つを選べます。選択は同じ挑戦中なら後回しにでき、選んだ効果は次のウェーブから有効になります。獲得済みの効果は「選択した報酬」で確認できます。</p>
+  <h3>クリスタルと永続強化</h3>
+  <p>敵を一定数倒すか、ウェーブを突破するとクリスタルが手に入ります。永続強化は第1ウェーブ開始前ならすぐに、開始後は次の挑戦から反映されます。「永続強化をリセット」で支払ったクリスタルを返却できます。</p>
+  <form method="dialog"><button class="quiet" type="submit" autofocus>閉じる</button></form>
+</dialog>
+<div id="reward-toast" role="status" aria-atomic="true"></div>
+<dialog id="wave-rewards" aria-labelledby="wave-rewards-title">
+  <h2 id="wave-rewards-title">ウェーブ突破報酬</h2>
+  <p class="hint">選んだ効果は次のウェーブ開始時に反映されます。</p>
+  <p id="reward-wave" class="hint"></p>
+  <div id="reward-options"></div>
+  <form method="dialog"><button class="quiet">あとで選ぶ</button></form>
+</dialog>
+<dialog id="tower-unlock" aria-labelledby="tower-unlock-title" aria-describedby="tower-unlock-description">
+  <h2 id="tower-unlock-title">タワー解放</h2>
+  <p id="tower-unlock-description"></p>
+  <form method="dialog"><button class="quiet" autofocus>閉じる</button></form>
+</dialog>
+<dialog id="debug-confirm" aria-labelledby="debug-title" aria-describedby="debug-description">
+  <h2 id="debug-title">デバッグモード</h2>
+  <p id="debug-description">ゴールドとクリスタルを無制限にし、最高ウェーブを50にしますか？</p>
+  <form method="dialog" class="defeat-actions">
+    <button class="quiet" autofocus>いいえ</button>
+    <button id="debug-enable" class="quiet" type="button">はい</button>
+  </form>
+</dialog>
+<dialog id="defeat" aria-labelledby="defeat-title">
+  <h2 id="defeat-title">敗北</h2>
+  <p>基地が陥落しました。</p>
+  <dl class="defeat-stats">
+    <div><dt>到達ウェーブ</dt><dd id="defeat-wave"></dd></div>
+    <div><dt>最高クリア</dt><dd id="defeat-best"></dd></div>
+  </dl>
+  <form method="dialog" class="defeat-actions">
+    <button class="quiet" autofocus>閉じる</button>
+    <button id="retry" class="quiet" type="button">再挑戦</button>
+  </form>
+</dialog>
+</body>
+</html>
+
