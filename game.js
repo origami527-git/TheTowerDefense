@@ -139,7 +139,7 @@ const types = [
   { name:"連射塔", price:65, range:2.5, damage:11, delay:.42, color:"#a8e9b2", detail:"近距離・高連射" },
   { name:"狙撃塔", price:100, range:4.3, damage:53, delay:1.9, color:"#f9c982", detail:"長射程・高威力" },
   { name:"氷結塔", price:85, range:2.8, damage:8, delay:.72, color:"#90def4", detail:"減速", damageGrowth:1.45, slow:{percent:20, percentPerLevel:4, duration:.5, durationPerLevel:.08} },
-  { name:"雷撃塔", price:110, range:2.1, damage:21, delay:.9, color:"#d5acff", detail:"連鎖", chainRange:1.6 },
+  { name:"雷撃塔", price:110, range:2.2, damage:21, delay:.9, color:"#d5acff", detail:"連鎖", chainRange:1.6 },
   { name:"火炎塔", price:70, range:2.3, damage:10, delay:.7, color:"#ff9c55", unlockWave:5, detail:"範囲攻撃", blast:{range:1, additionalTargets:4, damageRatio:.6} },
   { name:"毒塔", price:95, range:3.2, damage:3, delay:1, color:"#bde86d", unlockWave:10, detail:"継続DMG、回復阻害", poison:{damagePerSecond:9, duration:3} },
   { name:"大砲塔", price:105, range:2.4, damage:19, damageGrowth:2.2, delay:2.1, color:"#edaa7b", unlockWave:20, detail:"ノックバック", projectileSpeed:4, knockback:{normal:.65, heavy:.4, boss:.2, stopDuration:1, cooldown:1} },
